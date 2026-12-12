@@ -2,13 +2,13 @@
 Contraptions travel through portals with their ship, particles fly through portals, and cameras and
 portals get along.
 1) **Create contraptions through portals**: windmills, bearings, pistons and other contraptions on a ship
-   are shown on both sides of a portal, cut cleanly at the opening, and collide with the world, ships
-   and players on the side they are really on. Every block of a contraption remembers which side it is
-   on, like the ship's blocks, so pulling it back or leaving another dimension never makes a part
-   vanish or turn into a ghost. A contraption travels as part of its ship, into the same or another
-   dimension: the trip ends once both are through, and it keeps turning on the other side, without a
-   pause. A block halfway through the portal only pushes you with the part on your side. Other mods
-   can plug their own moving structures into the same system.
+   are shown on both sides of a portal, cut cleanly at the opening, and collide only where they really
+   are. Every block of a contraption remembers which side it is on, like the ship's blocks: a part that
+   swings around the portal frame stays on its side, fast sails don't bump into invisible walls behind
+   the portal, and pulling a contraption back or leaving another dimension never makes a part vanish
+   or blink.
+   A contraption travels as part of its ship, into the same or another dimension, and keeps turning on
+   the other side without a pause. Other mods can plug their own moving structures into the same system.
 2) **Particles through portals**: smoke, sparks, splashes and modded particles fly through portals and
    come out on the other side, also into another dimension. A particle in the middle of a portal is
    shown on both sides, cut exactly at the portal, from any angle, modded ones included.

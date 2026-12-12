@@ -15,28 +15,30 @@ every camera works with portals, and contraptions on ships no longer vanish.
   piston, pulley, gantry, cart) lives on the ship's projections, like its blocks, until the whole ship
   flips.
   - Pieces: contraption blocks carry piece labels like the ship's voxels, in the ship's label map
-    (`IplPieceMap.contraptionLabels`, by contraption UUID and local block position). A block changes
-    piece only when its centre passes the portal rectangle; its crossings are swept together with the
-    voxels' ones at every physics sample, in time order (`IplPieceTracker`,
-    `IplContraptionMaterial.crossings`). A new
-    contraption starts in the piece of the block it hangs on. The labels end and flip with the ship's,
-    reach clients with the voxel labels and the natives through `setContraptionLabels`. Physics,
-    sessions, entity collisions and rendering all read them; no piece is guessed from a line to the
-    block the contraption hangs on.
+    (`IplPieceMap.contraptionLabels`, by contraption UUID and local block position), and follow the
+    voxels' rules: a block changes piece only when its centre passes the portal rectangle, and only a
+    block on its piece's side of the plane, inside the rectangle, is cut by it, so a block that goes
+    around the frame stays whole on its side. Crossings are swept together with the voxels' ones at
+    every physics sample, in time order, at the pose the natives hold the contraption in
+    (`IplContraptionMaterial`, Sable moves it per substep between two ticks). Each contraption keeps
+    the frame it stood in when its labels were made (`IplPieceMap.contraptionFrame`, synced with the
+    labels): until the next labels, physics, entity collision and rendering carry every block through
+    the openings it passed since (`IplContraptionShape.split`), so a fast turning part never lags
+    behind its labels. A new contraption starts in the piece of the block it hangs on. The labels end
+    and flip with the ship's and reach the natives through `setContraptionLabels`.
   - Physics: every image of the ship carries an image of the contraption at its place on the ship
     (created, moved and removed by the natives with the ship's images). Each collider keeps only the
-    contacts of the blocks in its piece, a block lying across the opening split by its plane
-    (`hooks.rs`, `IplPieces::classify_mounted`). A block changes piece the moment its centre
-    passes the opening within a physics step, like the ship's voxels, not at the next label push.
-    With a file `ipl-debug-mounted` in the game directory the natives log these contacts to
-    `logs/ipl-natives-mounted.log`.
+    contacts of the blocks in its piece by the same rule (`hooks.rs`, `IplPieces::classify_mounted`),
+    a contact belonging to the block its manifold was built from, like a ship voxel's; a block
+    changes piece the moment its centre passes the opening within a physics step.
   - Sessions: a contraption block that touches an opening from the front or passes it opens the
     session like a ship voxel; the swept volume never opens one. A session stays open while a
     contraption block is in its piece, or while a turning contraption next to it can swing into it
     (one edge, never further), so a same-dimension portal pair cannot stack sessions. A contraption
-    ends its crossing in its ship's flip: the flip waits only for its blocks that have not passed the
-    portal plane yet, so none is left inside the terrain behind the exit; a block that went past the
-    plane beside the frame keeps nobody waiting. Destination terrain is loaded for physics under the
+    ends its crossing in its ship's flip, which waits for it like for the ship's voxels: for blocks
+    that have not passed the portal plane yet and for blocks that passed but still lie across the
+    opening, so none is cut off or left inside the terrain behind the exit; a block that went past
+    the plane beside the frame keeps nobody waiting. Destination terrain is loaded for physics under the
     whole reach of the contraption.
   - Entities: Create's contraption collision runs once per piece, at the piece's pose, against the
     entities of the piece's level and the blocks of that piece only; a block lying across the
@@ -45,17 +47,18 @@ every camera works with portals, and contraptions on ships no longer vanish.
     portal, also when the ship's level is another dimension, and is not pushed by the part that is
     gone.
   - Rendering: each piece of the ship draws its part of the contraption at its pose, cut by the plane
-    of the opening from the moment a block touches it, like the ship's own blocks
-    (`IplContraptionShape.split`, `IplContraptionRender`). Projections are drawn by Create's renderer
-    in any dimension; the native part is handed over from Flywheel while it approaches an opening, so
-    the cut never waits for the hand-over.
+    of the opening, like the ship's own blocks (`IplContraptionShape.split`, `IplContraptionRender`),
+    with Create's renderer in any dimension: Flywheel hands over every contraption of a ship in a
+    portal, and one approaching an opening before it gets there.
   - Moving to another dimension: plot entities move with the ship (`IplPlotEntityTransit`);
     contraptions keep their controller when the ship gets another plot slot (it is moved before the
     contraption is sent, so clients hang it on the same block as the server) and are driven by it at
     once, a moved contraption starts at rest at its angle, mobs riding them move with them, and the
-    contraptions of a ship still hidden behind its ghost are drawn right away.
+    ship's ghost on the client keeps its contraptions until the moved ship takes over, which shows
+    them only then, like its blocks (`IplParentDimSync.keepWithGhost`).
   - Performance: the per-tick portal lookup of every ship bounds its contraptions by a cached
-    radius around their anchor instead of walking their blocks (`IplContraptionKind.reach`).
+    radius around their anchor instead of walking their blocks (`IplContraptionKind.reach`); a
+    contraption's blocks are placed once per pose it takes, only for ships near a portal.
   - Other mods: contraptions are a registry of kinds (`IplContraptions.register`,
     `IplContraptionKind`); Create's is one. A kind reports a structure's blocks, local frame and
     reach, and pieces, sessions, collision and rendering handle it like Create's.
@@ -145,11 +148,6 @@ every camera works with portals, and contraptions on ships no longer vanish.
   only while a portal into it was within 10 blocks of the player: particles there (spawned there or
   gone through a farther portal) stood still and never died. They now always move and age
   (`ClientWorldLoader`).
-
-### Performance
-
-- The per-frame contraption diagnostics (a walk over every entity of each rendered level) are off
-  unless `-Dipl.contraptionDiagnostics=true` is set; they also trace every contraption label decision.
 
 ## [0.6.2]
 

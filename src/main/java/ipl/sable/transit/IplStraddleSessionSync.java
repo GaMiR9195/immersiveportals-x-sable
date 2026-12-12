@@ -242,6 +242,7 @@ public final class IplStraddleSessionSync {
             packet.put("s", slice);
             if (labels.contains("e")) packet.put("e", labels.get("e").copy());
             if (from == 0 && labels.contains("c")) packet.put("c", labels.get("c").copy());
+            if (from == 0 && labels.contains("f")) packet.put("f", labels.get("f").copy());
             packets.add(packet);
         }
         return packets;

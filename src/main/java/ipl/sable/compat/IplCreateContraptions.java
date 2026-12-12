@@ -58,10 +58,13 @@ public final class IplCreateContraptions implements IplContraptionKind {
         BlockPos[] blocks = blocksOf(c.getContraption()).positions();
         if (blocks.length == 0) return null;
         // toGlobalVector is affine: the image of the origin and of the unit axes is the whole transform.
-        Vec3 o = c.toGlobalVector(Vec3.ZERO, partialTick);
-        Vec3 ex = c.toGlobalVector(new Vec3(1, 0, 0), partialTick).subtract(o);
-        Vec3 ey = c.toGlobalVector(new Vec3(0, 1, 0), partialTick).subtract(o);
-        Vec3 ez = c.toGlobalVector(new Vec3(0, 0, 1), partialTick).subtract(o);
+        // It turns by partialTick but stands at the current anchor: the anchor is interpolated here, as
+        // Sable places the contraption (pistons, gantries and carts move their anchor).
+        Vec3 current = c.toGlobalVector(Vec3.ZERO, partialTick);
+        Vec3 o = c.toGlobalVector(Vec3.ZERO, partialTick, true).lerp(current, partialTick);
+        Vec3 ex = c.toGlobalVector(new Vec3(1, 0, 0), partialTick).subtract(current);
+        Vec3 ey = c.toGlobalVector(new Vec3(0, 1, 0), partialTick).subtract(current);
+        Vec3 ez = c.toGlobalVector(new Vec3(0, 0, 1), partialTick).subtract(current);
         double[] frame = {o.x, o.y, o.z, ex.x, ex.y, ex.z, ey.x, ey.y, ey.z, ez.x, ez.y, ez.z};
         Vec3 anchor = o.add(ex.add(ey).add(ez).scale(0.5));
         BlockPos holder = holderOf(c, anchor);

@@ -14,14 +14,21 @@ import java.util.List;
  * in the body's plot frame at one moment: the body block it hangs on (its holder) and the centres
  * of its blocks.
  *
- * <p>Its blocks carry piece labels like the body's voxels ({@link IplPieceMap#contraptionLabels}):
- * a block changes piece only when its centre passes an aperture rectangle, front to back into the
- * child piece, back to front into the parent ({@link IplContraptionMaterial}). A block lying
- * across an aperture belongs to both pieces of the edge, each keeping its side of the plane.
+ * <p>Its blocks carry piece labels like the body's voxels ({@link IplPieceMap#contraptionLabels})
+ * and follow the voxels' rules ({@link IplPieceMap#classify}): a block changes piece only when its
+ * centre passes an aperture rectangle, front to back into the child piece, back to front into the
+ * parent ({@link IplContraptionMaterial}), and only a block on its piece's side of a plane, inside
+ * the rectangle, is cut by it. A block that went around the frame stays whole in its piece.
+ *
+ * <p>Labels are made at physics samples; a block moving on between two of them is carried through
+ * the rectangles its centre passed since, from where it stood when they were made
+ * ({@link IplPieceMap#contraptionFrame}). The natives apply the same rule within a physics step.
  */
 public final class IplContraptionShape {
     /** Half diagonal of a block: a block whose centre is this close to a plane may cross it. */
     static final double BLOCK_RADIUS = 0.8660254037844386;
+    /** Lateral slack of a block passing an aperture back to front (the voxels' bridge slack). */
+    static final double BACKWARD_MARGIN = 0.5;
 
     public final Entity entity;
     /** Centre of the body block the contraption hangs on. */
@@ -32,7 +39,7 @@ public final class IplContraptionShape {
     /** {@code [cx, cy, cz, r]}: the sphere a rotating contraption sweeps; null for translating ones. */
     @Nullable final double[] sweep;
     /** Local block frame in the plot: origin, then the images of the unit x, y and z axes. */
-    private final double[] frame;
+    final double[] frame;
 
     private IplContraptionShape(Entity entity, double tx, double ty, double tz, BlockPos[] blocks, double[] centres,
                                @Nullable double[] sweep, double[] frame) {
@@ -50,12 +57,7 @@ public final class IplContraptionShape {
     public static IplContraptionShape of(Entity entity, double tx, double ty, double tz, BlockPos[] blocks,
                                          double[] frame, @Nullable double[] sweepCentre) {
         double[] centres = new double[blocks.length * 3];
-        for (int i = 0; i < blocks.length; i++) {
-            double lx = blocks[i].getX() + 0.5, ly = blocks[i].getY() + 0.5, lz = blocks[i].getZ() + 0.5;
-            for (int k = 0; k < 3; k++) {
-                centres[i * 3 + k] = frame[k] + frame[3 + k] * lx + frame[6 + k] * ly + frame[9 + k] * lz;
-            }
-        }
+        for (int i = 0; i < blocks.length; i++) centre(frame, blocks[i], centres, i * 3);
         double[] sweep = null;
         if (sweepCentre != null) {
             double r = 0.0;
@@ -66,6 +68,14 @@ public final class IplContraptionShape {
             sweep = new double[]{sweepCentre[0], sweepCentre[1], sweepCentre[2], Math.sqrt(r) + BLOCK_RADIUS};
         }
         return new IplContraptionShape(entity, tx, ty, tz, blocks, centres, sweep, frame);
+    }
+
+    /** Plot centre of local block {@code block} under {@code frame}, written to {@code out[at..at+2]}. */
+    private static void centre(double[] frame, BlockPos block, double[] out, int at) {
+        double lx = block.getX() + 0.5, ly = block.getY() + 0.5, lz = block.getZ() + 0.5;
+        for (int k = 0; k < 3; k++) {
+            out[at + k] = frame[k] + frame[3 + k] * lx + frame[6 + k] * ly + frame[9 + k] * lz;
+        }
     }
 
     /** {@code plane} of the plot frame expressed in the contraption's local block frame. */
@@ -100,26 +110,28 @@ public final class IplContraptionShape {
     // ------------------------------------------------------------------ pieces
 
     /**
-     * Where the contraption is at this moment: each block in the piece of its label and, when it
-     * lies across the aperture of an edge of that piece, in the edge's other piece too. The cut
-     * follows the plane from the first touch, whichever side the centre is on, so a block that
-     * passes between two label samples is never missing on either side.
+     * Where the contraption is at this moment: each block in its piece and, when it lies across
+     * the aperture of an edge of that piece, in the edge's other piece too. {@code labelFrame} is
+     * the contraption's frame when the labels were made; null takes the labels as made now.
      */
-    public Split split(IplPieceMap.Edge[] edges, @Nullable Long2ByteMap labels) {
+    public Split split(IplPieceMap.Edge[] edges, @Nullable Long2ByteMap labels, @Nullable double[] labelFrame) {
         int[] pieces = new int[blocks.length];
         int[] across = new int[blocks.length];
         int[] acrossEdge = new int[blocks.length];
         BitSet nodes = new BitSet();
         List<IplPieceMap.Edge> cut = new ArrayList<>(1);
+        double[] then = labelFrame == null ? null : new double[3];
         for (int i = 0; i < blocks.length; i++) {
-            int piece = label(labels, i);
+            int label = label(labels, i);
+            if (then != null) centre(labelFrame, blocks[i], then, 0);
+            int piece = then == null ? label : carried(edges, label, then, i);
             pieces[i] = piece;
             across[i] = -1;
             acrossEdge[i] = -1;
             nodes.set(piece);
             for (int k = 0; k < edges.length; k++) {
                 IplPieceMap.Edge e = edges[k];
-                if (e.parent != piece && e.child != piece || !liesAcross(e.aperture, i)) continue;
+                if (!splits(e, label, piece, then, i)) continue;
                 across[i] = piece == e.parent ? e.child : e.parent;
                 acrossEdge[i] = k;
                 nodes.set(across[i]);
@@ -141,14 +153,54 @@ public final class IplContraptionShape {
      */
     public record Split(int[] pieces, int[] across, int[] acrossEdge, BitSet nodes, List<IplPieceMap.Edge> cut) {
 
-        public boolean whollyIn(int node) {
-            return nodes.cardinality() == 1 && nodes.get(node);
-        }
-
         /** Whether block {@code i} is (partly) in piece {@code node}. */
         public boolean holds(int i, int node) {
             return pieces[i] == node || across[i] == node;
         }
+    }
+
+    /**
+     * Piece of block {@code i} labelled {@code label} when its centre stood at {@code then}: moved
+     * through every rectangle it passed since, in time order ({@link IplPieceMap#voxelLabel} for a
+     * moving block).
+     */
+    private int carried(IplPieceMap.Edge[] edges, int label, double[] then, int i) {
+        int piece = label;
+        double after = -1.0;
+        for (int pass = 0; pass < edges.length; pass++) {
+            double first = Double.POSITIVE_INFINITY;
+            IplPieceMap.Edge next = null;
+            for (IplPieceMap.Edge e : edges) {
+                if (piece != e.parent && piece != e.child) continue;
+                boolean forward = piece == e.parent;
+                double t = crossing(e.reference, e.aperture, then[0], then[1], then[2], x(i), y(i), z(i),
+                    forward, forward ? 0.0 : BACKWARD_MARGIN);
+                if (t > after && t < first) {
+                    first = t;
+                    next = e;
+                }
+            }
+            if (next == null) break;
+            piece = piece == next.parent ? next.child : next.parent;
+            after = first;
+        }
+        return piece;
+    }
+
+    /**
+     * Whether edge {@code e} cuts block {@code i} of {@code piece} ({@link IplPieceMap.Edge#splits}):
+     * its centre lies near the plane on the piece's side, inside the rectangle, and, when it kept
+     * its label since {@code then}, stood on that side when the labels were made.
+     */
+    private boolean splits(IplPieceMap.Edge e, int label, int piece, @Nullable double[] then, int i) {
+        if (piece != e.parent && piece != e.child) return false;
+        double now = e.side(x(i), y(i), z(i));
+        if (piece == e.parent ? now < 0.0 : now >= 0.0) return false;
+        if (then != null && piece == label) {
+            double old = e.reference.side(then[0], then[1], then[2]);
+            if (piece == e.parent ? old < 0.0 : old >= 0.0) return false;
+        }
+        return Math.abs(now) <= BLOCK_RADIUS && e.laterallyInside(x(i), y(i), z(i), 0.0);
     }
 
     /**
@@ -157,7 +209,7 @@ public final class IplContraptionShape {
      * back). Never transitive: holding a session cannot reach pieces the contraption is not near.
      */
     public BitSet held(IplPieceMap.Edge[] edges, @Nullable Long2ByteMap labels) {
-        BitSet in = split(edges, labels).nodes();
+        BitSet in = split(edges, labels, null).nodes();
         BitSet out = (BitSet) in.clone();
         if (sweep == null) return out;
         for (IplPieceMap.Edge e : edges) {
@@ -181,17 +233,29 @@ public final class IplContraptionShape {
     }
 
     /**
-     * Fraction of an observed sweep at which block {@code i} passes the aperture rectangle
-     * ({@code margin} around it): front to back when {@code forward}, else back to front; NaN when
-     * it does not. The block moves from {@code previous} (centres a tick earlier, same order) to its
-     * centre now; the sweep covers the part {@code [from, to]} of that tick, in which the aperture
-     * moves from {@code before} to {@code now}.
+     * Fraction of a sweep at which block {@code i} passes the aperture rectangle ({@code margin}
+     * around it): front to back when {@code forward}, else back to front; NaN when it does not.
+     * The block moves from {@code then} (its centre at the last sample) to its centre now; the
+     * sweep covers the part {@code [from, to]} of that motion, in which the aperture moves from
+     * {@code before} to {@code now}.
      */
-    public double crossing(IplPieceMap.Aperture before, IplPieceMap.Aperture now, double[] previous,
-                           double from, double to, int i, boolean forward, double margin) {
-        double x0 = lerp(previous[i * 3], x(i), from), x1 = lerp(previous[i * 3], x(i), to);
-        double y0 = lerp(previous[i * 3 + 1], y(i), from), y1 = lerp(previous[i * 3 + 1], y(i), to);
-        double z0 = lerp(previous[i * 3 + 2], z(i), from), z1 = lerp(previous[i * 3 + 2], z(i), to);
+    double crossing(IplPieceMap.Aperture before, IplPieceMap.Aperture now, double[] then,
+                    double from, double to, int i, boolean forward, double margin) {
+        return crossing(before, now,
+            lerp(then[0], x(i), from), lerp(then[1], y(i), from), lerp(then[2], z(i), from),
+            lerp(then[0], x(i), to), lerp(then[1], y(i), to), lerp(then[2], z(i), to), forward, margin);
+    }
+
+    /** Centre of block {@code i} under {@code frame} (the contraption's frame at another moment). */
+    double[] centreAt(double[] frame, int i) {
+        double[] out = new double[3];
+        centre(frame, blocks[i], out, 0);
+        return out;
+    }
+
+    private static double crossing(IplPieceMap.Aperture before, IplPieceMap.Aperture now,
+                                   double x0, double y0, double z0, double x1, double y1, double z1,
+                                   boolean forward, double margin) {
         double s0 = before.side(x0, y0, z0), s1 = now.side(x1, y1, z1);
         if (forward ? s0 < 0.0 || s1 >= 0.0 : s0 >= 0.0 || s1 < 0.0) return Double.NaN;
         double t = s0 / (s0 - s1);
@@ -234,6 +298,16 @@ public final class IplContraptionShape {
             b[i + 3] += BLOCK_RADIUS;
         }
         return b;
+    }
+
+    /** {@code frame} moved by {@code (dx, 0, dz)}; null stays null. */
+    @Nullable
+    public static double[] shifted(@Nullable double[] frame, double dx, double dz) {
+        if (frame == null || dx == 0.0 && dz == 0.0) return frame;
+        double[] out = frame.clone();
+        out[0] += dx;
+        out[2] += dz;
+        return out;
     }
 
     private static double lerp(double a, double b, double t) {

@@ -36,7 +36,7 @@ use crate::scene::{LevelColliderID, PhysicsScene};
 pub const IPL_NATIVE_ABI_LEVEL: jint = 10;
 
 /// Half diagonal of a block: a contraption block whose centre is this close to an aperture plane
-/// lies across it.
+/// may lie across it.
 pub const MOUNTED_BLOCK_RADIUS: f64 = 0.866_025_403_784_438_6;
 
 /// Doubles per edge in `setPieceEdges`:
@@ -146,12 +146,12 @@ impl IplPieces {
     }
 
     /// Piece of a contact point (`plot`) on a block of a kinematic contraption mounted on the
-    /// body: the block's label, moved through every aperture rectangle its centre passed since
-    /// the labels were made (from `old`, its centre then, to `centre`, both plot coordinates),
-    /// except for a block lying across the aperture of an edge of that piece (its centre within
-    /// [`MOUNTED_BLOCK_RADIUS`] of the plane, inside the rectangle), whose points belong to the
-    /// side of the plane they are on. Same rule as `IplContraptionShape.split` on the Java side;
-    /// a turning contraption changes piece within the step instead of at the next label push.
+    /// body, by the voxels' rule ([`Self::classify_voxel`]) for a block that moves: the block's
+    /// label, moved through every aperture rectangle its centre passed since the labels were made
+    /// (from `old`, its centre then, to `centre`, both plot coordinates). Only a block whose
+    /// centre lies on its piece's side of a plane, within [`MOUNTED_BLOCK_RADIUS`] of it and inside
+    /// the rectangle, is split there, by the side of the plane the point is on; a block that went
+    /// around the frame stays whole in its piece. Same rule as `IplContraptionShape.split`.
     pub fn classify_mounted(
         &self,
         label: u8,
@@ -168,14 +168,24 @@ impl IplPieces {
             let (Some(c), Some(p)) = (in_parent(e.parent, centre), in_parent(e.parent, plot)) else {
                 continue;
             };
-            let d = c - e.origin;
-            if d.dot(e.normal).abs() > MOUNTED_BLOCK_RADIUS
-                || d.dot(e.axis_w).abs() > e.half_w + MOUNTED_BLOCK_RADIUS
-                || d.dot(e.axis_h).abs() > e.half_h + MOUNTED_BLOCK_RADIUS
+            let centre_rel = c - e.origin;
+            let rel = p - e.origin;
+            let cs = centre_rel.dot(e.normal);
+            let consistent = if piece == e.parent { cs >= 0.0 } else { cs < 0.0 };
+            if !consistent
+                || (piece == label && old.is_some_and(|old| !e.owns_voxel(label, old)))
+                || cs.abs() > MOUNTED_BLOCK_RADIUS
+                || centre_rel.dot(e.axis_w).abs() > e.half_w
+                || centre_rel.dot(e.axis_h).abs() > e.half_h
+                || rel.dot(e.axis_w).abs() > e.half_w
+                || rel.dot(e.axis_h).abs() > e.half_h
             {
                 continue;
             }
-            return if (p - e.origin).dot(e.normal) >= 0.0 { e.parent } else { e.child };
+            let target = if rel.dot(e.normal) >= 0.0 { e.parent } else { e.child };
+            if target != piece {
+                return target;
+            }
         }
         piece
     }

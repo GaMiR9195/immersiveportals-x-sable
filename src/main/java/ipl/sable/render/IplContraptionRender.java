@@ -48,10 +48,11 @@ import java.util.Set;
  * drawn by the entity pass of the body's level, the others by the projection passes
  * ({@link #drawProjections}) with Create's renderer.
  *
- * <p>Flywheel cannot cut or move an instanced visual, so a contraption near an opening, not wholly
- * native, or of a transit successor still hidden behind its ghost is handed to Create's renderer
- * ({@link IplFlywheelFallback}). The hand-over starts before the contraption reaches the opening:
- * by the time it is cut, its renderer already draws it.
+ * <p>Flywheel cannot cut or move an instanced visual, so every contraption of a straddling body,
+ * one coming near an opening, or one of a transit successor still hidden behind its ghost is
+ * handed to Create's renderer ({@link IplFlywheelFallback}), like the body's own blocks are drawn
+ * per piece. The hand-over starts before the contraption reaches the opening: by the time it is
+ * cut, its renderer already draws it.
  */
 public final class IplContraptionRender {
 
@@ -130,7 +131,13 @@ public final class IplContraptionRender {
         if (SPLITS.containsKey(entity)) return SPLITS.get(entity);
         IplContraptionShape shape = shape(entity);
         IplContraptionShape.Split split = null;
-        if (shape != null) split = shape.split(frame.edges, frame.view.pieces().contraptionLabels(entity.getUUID()));
+        if (shape != null) {
+            IplPieceMap pieces = frame.view.pieces();
+            // The view's labels and their frames may be of the body's previous plot slot, like its edges.
+            double[] labelFrame = IplContraptionShape.shifted(pieces.contraptionFrame(entity.getUUID()),
+                -frame.view.shiftX(), -frame.view.shiftZ());
+            split = shape.split(frame.edges, pieces.contraptionLabels(entity.getUUID()), labelFrame);
+        }
         SPLITS.put(entity, split);
         return split;
     }
@@ -161,14 +168,12 @@ public final class IplContraptionRender {
                 wanted.addAll(body.getValue());
                 continue;
             }
-            IplPieceRender.Frame frame = IplPieceRender.frameFor(sub);
-            if (frame == null && !IplOpenings.anyNear(level, sub.boundingBox().toMojang(), BODY_REACH)) continue;
-            for (Entity entity : body.getValue()) {
-                IplContraptionShape.Split split = frame == null ? null : split(entity, frame);
-                if (split != null && !split.whollyIn(frame.view.nativeNode()) || nearOpening(level, sub, entity)) {
-                    wanted.add(entity);
-                }
+            if (IplPieceRender.frameFor(sub) != null) {
+                wanted.addAll(body.getValue());
+                continue;
             }
+            if (!IplOpenings.anyNear(level, sub.boundingBox().toMojang(), BODY_REACH)) continue;
+            for (Entity entity : body.getValue()) if (nearOpening(level, sub, entity)) wanted.add(entity);
         }
         return wanted;
     }
@@ -223,6 +228,8 @@ public final class IplContraptionRender {
     /** The entity pass of the contraption's own level: the body's native piece. */
     public static void drawInOwnPass(Entity entity, MultiBufferSource buffers, Runnable draw) {
         ClientSubLevel sub = IplContraptions.isContraption(entity) ? bodyOf(entity) : null;
+        // A hidden successor shows nothing its ghost still draws.
+        if (sub != null && IplParentDimSync.isSuppressedSuccessor(sub) && IplParentDimSync.ghostKeeps(entity.getUUID())) return;
         if (sub == null || !rendererDraws(entity)) {
             draw.run();
             return;

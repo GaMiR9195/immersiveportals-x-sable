@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Rapier pipeline: constraint links for transit groups, the armed step of the fused world and the
- * native ids of kinematic contraptions.
+ * native ids and poses of kinematic contraptions.
  */
 @Pseudo
 @Mixin(value = RapierPhysicsPipeline.class, remap = false)
@@ -48,6 +48,12 @@ public abstract class RapierPipelineMixin {
     @Inject(method = "remove(Ldev/ryanhcode/sable/api/sublevel/KinematicContraption;)V", at = @At("HEAD"))
     private void ipl$forgetContraption(KinematicContraption contraption, CallbackInfo ci) {
         IplContraptionMaterial.onNativeRemoved(contraption);
+    }
+
+    /** The pose a kinematic contraption takes for this substep: its labels are made for the same pose. */
+    @Inject(method = "updateContraptionPose", at = @At("HEAD"))
+    private void ipl$contraptionPose(KinematicContraption contraption, double partialPhysicsTick, CallbackInfo ci) {
+        IplContraptionMaterial.onNativePose(contraption, partialPhysicsTick);
     }
 
     /**

@@ -8,13 +8,10 @@ import it.unimi.dsi.fastutil.longs.Long2ByteMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import org.jetbrains.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -28,22 +25,23 @@ import java.util.function.IntPredicate;
  * ones, in time order), open the sessions they enter, hold the sessions they are in or swing
  * into, and the body flips only once they are through too. The natives clip contraption contacts
  * by the same labels.
+ *
+ * <p>Labels are made where the natives hold the contraption. Sable moves each native contraption
+ * at every substep, from its previous tick's pose to its current one, before the entities tick;
+ * a label made at the entity's current pose would lead the native collider by up to a tick and
+ * leave blocks the collider still has behind a plane labelled in front of it.
  */
 public final class IplContraptionMaterial {
 
-    private static final Logger LOG = LoggerFactory.getLogger("ipl-sable-contraptions");
-    /** Traces labels and what the natives receive (`-Dipl.contraptionDiagnostics=true`). */
-    static final boolean DIAGNOSTICS = Boolean.getBoolean("ipl.contraptionDiagnostics");
-    /** Blocks seen on the wrong side of an aperture for their label (trace), by contraption, block and label. */
-    private static final java.util.Set<String> MISPLACED = new java.util.HashSet<>();
-    private static final java.util.Set<Entity> UNMOUNTED = java.util.Collections.newSetFromMap(new WeakHashMap<>());
-
-    /** Native id of a kinematic contraption and the label state last handed to it. */
+    /** Native id of a kinematic contraption, the label state last handed to it and the pose it holds. */
     private static final class NativeEntry {
         final long scene;
         final int id;
         @Nullable IplPieceMap map;
         long revision = -1;
+        /** Partial tick of the pose last given to the natives, taken in the entity's tick {@link #poseTick}. */
+        double posePartial = 1.0;
+        int poseTick = Integer.MIN_VALUE;
 
         NativeEntry(long scene, int id) {
             this.scene = scene;
@@ -54,16 +52,12 @@ public final class IplContraptionMaterial {
     /** A contraption block passing an aperture: front to back when {@code forward}, at {@code time} of the sweep. */
     record Crossing(UUID contraption, long block, double time, boolean forward) {}
 
+    /** A shape and the pose it was built for. */
+    private record Cached(IplContraptionShape shape, int tick, float partial) {}
+
     private static final Map<KinematicContraption, NativeEntry> NATIVE = new WeakHashMap<>();
-    /** Shapes of one server tick; contraptions move once per tick. */
-    private static final Map<UUID, List<IplContraptionShape>> SHAPES = new HashMap<>();
-    /**
-     * Block centres at the end of the last sample, per contraption. The body is sampled at every
-     * solver boundary: each sample sweeps the blocks from there, like the voxels from the last
-     * sampled aperture, so no crossing between two samples is missed.
-     */
-    private static final Map<Entity, double[]> SAMPLED = new WeakHashMap<>();
-    private static int shapesTick = Integer.MIN_VALUE;
+    /** Shape of each contraption at the pose the natives hold, while that pose stands. */
+    private static final Map<Entity, Cached> SHAPES = new WeakHashMap<>();
 
     private IplContraptionMaterial() {}
 
@@ -71,20 +65,32 @@ public final class IplContraptionMaterial {
         if (!IplContraptions.any()) return List.of();
         Collection<KinematicContraption> contraptions = ship.getPlot().getContraptions();
         if (contraptions.isEmpty()) return List.of();
-        int tick = ship.getLevel().getServer().getTickCount();
-        if (tick != shapesTick) {
-            SHAPES.clear();
-            shapesTick = tick;
+        List<IplContraptionShape> out = new ArrayList<>(contraptions.size());
+        for (KinematicContraption contraption : contraptions) {
+            if (!(contraption instanceof Entity entity) || entity.isRemoved()) continue;
+            IplContraptionShape shape = atNativePose(contraption, entity);
+            if (shape != null) out.add(shape);
         }
-        return SHAPES.computeIfAbsent(ship.getUniqueId(), id -> {
-            List<IplContraptionShape> out = new ArrayList<>(contraptions.size());
-            for (KinematicContraption contraption : contraptions) {
-                if (!(contraption instanceof Entity entity) || entity.isRemoved()) continue;
-                IplContraptionShape shape = IplContraptions.shape(entity, 1.0f);
-                if (shape != null) out.add(shape);
-            }
-            return out;
-        });
+        return out;
+    }
+
+    @Nullable
+    private static IplContraptionShape atNativePose(KinematicContraption contraption, Entity entity) {
+        float partial = nativePartial(contraption, entity);
+        Cached cached = SHAPES.get(entity);
+        if (cached != null && cached.tick == entity.tickCount && cached.partial == partial) return cached.shape;
+        IplContraptionShape shape = IplContraptions.shape(entity, partial);
+        if (shape == null) SHAPES.remove(entity);
+        else SHAPES.put(entity, new Cached(shape, entity.tickCount, partial));
+        return shape;
+    }
+
+    /** Partial tick of the entity's current fields at which it stands where the natives hold it. */
+    private static float nativePartial(KinematicContraption contraption, Entity entity) {
+        NativeEntry entry = NATIVE.get(contraption);
+        if (entry == null || entry.poseTick == Integer.MIN_VALUE) return 1.0f;
+        // Every entity tick since makes the held pose one tick older.
+        return (float) Math.max(0.0, entry.posePartial - (entity.tickCount - entry.poseTick));
     }
 
     /**
@@ -136,11 +142,7 @@ public final class IplContraptionMaterial {
         for (IplContraptionShape shape : shapes(ship)) {
             UUID id = shape.entity.getUUID();
             if (map.knowsContraption(id)) continue;
-            int piece = map.classify(edges, shape.tx, shape.ty, shape.tz);
-            map.addContraption(id, shape.packedBlocks(), piece);
-            if (DIAGNOSTICS) {
-                LOG.info("[IPL-LABELS] seed {}: {} blocks into piece {}, {} edges", id, shape.blocks.length, piece, edges.length);
-            }
+            map.addContraption(id, shape.packedBlocks(), map.classify(edges, shape.tx, shape.ty, shape.tz));
         }
     }
 
@@ -149,28 +151,23 @@ public final class IplContraptionMaterial {
      * before the session opens) during the part {@code [from, to]} of this sample, while the aperture
      * moved from {@code before} to {@code now} (plot frame of {@code parent}). A block of the parent
      * passes front to back, one of the child back to front ({@code backwardMargin} around the
-     * rectangle, like the voxels' bridge slack).
+     * rectangle, like the voxels' bridge slack). Blocks move from where the last sample saw them.
      */
     static List<Crossing> crossings(ServerSubLevel ship, IplPieceMap map, int parent, int child,
                                     IplPieceMap.Aperture before, IplPieceMap.Aperture now,
                                     double from, double to, double backwardMargin) {
         List<Crossing> out = null;
         for (IplContraptionShape shape : shapes(ship)) {
-            double[] previous = SAMPLED.get(shape.entity);
-            if (previous == null || previous.length != shape.centres.length) {
-                if (DIAGNOSTICS) {
-                    LOG.info("[IPL-LABELS] {} not swept through {}->{}: {}", shape.entity.getUUID(), parent, child,
-                        previous == null ? "no previous centres" : "block count changed");
-                }
-                continue;
-            }
             UUID id = shape.entity.getUUID();
+            double[] sampled = map.contraptionFrame(id);
+            if (sampled == null) continue;
             Long2ByteMap labels = map.contraptionLabels(id);
             for (int i = 0; i < shape.blocks.length; i++) {
                 int label = shape.label(labels, i);
                 boolean forward = label == parent;
                 if (!forward && (child < 0 || label != child)) continue;
-                double t = shape.crossing(before, now, previous, from, to, i, forward, forward ? 0.0 : backwardMargin);
+                double t = shape.crossing(before, now, shape.centreAt(sampled, i), from, to, i, forward,
+                    forward ? 0.0 : backwardMargin);
                 if (Double.isNaN(t)) continue;
                 if (out == null) out = new ArrayList<>(4);
                 out.add(new Crossing(id, shape.blocks[i].asLong(), t, forward));
@@ -179,39 +176,9 @@ public final class IplContraptionMaterial {
         return out == null ? List.of() : out;
     }
 
-    /** End of a sample of the body: the next one sweeps its contraptions from where they are now. */
+    /** End of a sample of the body: its labels are made for where the contraptions stand now. */
     static void sampled(ServerSubLevel ship, IplPieceMap map) {
-        for (IplContraptionShape shape : shapes(ship)) {
-            SAMPLED.put(shape.entity, shape.centres);
-            if (DIAGNOSTICS) traceMisplaced(shape, map);
-        }
-    }
-
-    /**
-     * Trace: blocks whose centre lies more than a block radius on the other side of an aperture of
-     * their piece, inside its rectangle, logged when they become and stop being so.
-     */
-    private static void traceMisplaced(IplContraptionShape shape, IplPieceMap map) {
-        UUID id = shape.entity.getUUID();
-        Long2ByteMap labels = map.contraptionLabels(id);
-        for (int i = 0; i < shape.blocks.length; i++) {
-            int label = shape.label(labels, i);
-            String key = id + " " + shape.blocks[i].toShortString() + " label " + label;
-            String found = null;
-            for (IplPieceMap.Edge e : map.edges()) {
-                if (e.parent != label && e.child != label) continue;
-                IplPieceMap.Aperture a = e.aperture;
-                double side = a.side(shape.x(i), shape.y(i), shape.z(i));
-                double u = a.u(shape.x(i), shape.y(i), shape.z(i)), v = a.v(shape.x(i), shape.y(i), shape.z(i));
-                boolean wrong = label == e.parent ? side < -IplContraptionShape.BLOCK_RADIUS : side > IplContraptionShape.BLOCK_RADIUS;
-                if (!wrong || Math.abs(u) > a.halfW() || Math.abs(v) > a.halfH()) continue;
-                found = String.format("edge %d->%d side %.3f u %.2f/%.2f v %.2f/%.2f", e.parent, e.child, side,
-                    u, a.halfW(), v, a.halfH());
-                break;
-            }
-            if (found != null && MISPLACED.add(key)) LOG.info("[IPL-LABELS] misplaced {}: {}", key, found);
-            else if (found == null && MISPLACED.remove(key)) LOG.info("[IPL-LABELS] placed again {}", key);
-        }
+        for (IplContraptionShape shape : shapes(ship)) map.setContraptionFrame(shape.entity.getUUID(), shape.frame);
     }
 
     /**
@@ -235,18 +202,23 @@ public final class IplContraptionMaterial {
     }
 
     /**
-     * A contraption ends its crossing with its body, in the same flip. The flip only waits for its
-     * blocks outside the flipping subtree that have not passed the plane of {@code entrance} yet
-     * (still in front of it or lying across it), so no block ends up inside the terrain behind the
-     * exit. A block that went past the plane beside the frame keeps no ship waiting; it flips too.
+     * A contraption ends its crossing with its body, in the same flip, and holds it like the body's
+     * voxels do ({@code Watch.cut}): while a block of the flipping subtree still lies across the
+     * plane of {@code entrance} over its rectangle (its rest still in front), and while a block
+     * outside it has not passed that plane yet, so nothing is cut off at the flip and no block ends
+     * up inside the terrain behind the exit. A block that went past the plane beside the frame keeps
+     * no ship waiting; it flips too.
      */
     static boolean holdsFlip(ServerSubLevel ship, IplPieceMap map, IntPredicate inFlippingSubtree,
                              IplPieceMap.Aperture entrance) {
         for (IplContraptionShape shape : shapes(ship)) {
             Long2ByteMap labels = map.contraptionLabels(shape.entity.getUUID());
             for (int i = 0; i < shape.blocks.length; i++) {
-                if (inFlippingSubtree.test(shape.label(labels, i))) continue;
-                if (entrance.side(shape.x(i), shape.y(i), shape.z(i)) >= -IplContraptionShape.BLOCK_RADIUS) return true;
+                double x = shape.x(i), y = shape.y(i), z = shape.z(i);
+                double side = entrance.side(x, y, z);
+                if (side < -IplContraptionShape.BLOCK_RADIUS) continue;
+                if (!inFlippingSubtree.test(shape.label(labels, i))
+                    || entrance.laterallyInside(x, y, z, IplContraptionShape.BLOCK_RADIUS)) return true;
             }
         }
         return false;
@@ -263,9 +235,12 @@ public final class IplContraptionMaterial {
         NATIVE.remove(contraption);
     }
 
-    private static int shapeSize(Entity entity) {
-        IplContraptionShape shape = IplContraptions.shape(entity, 1.0f);
-        return shape == null ? 0 : shape.blocks.length;
+    /** Sable places native contraption {@code contraption} at {@code partialTick} of its entity's current tick. */
+    public static void onNativePose(KinematicContraption contraption, double partialTick) {
+        NativeEntry entry = NATIVE.get(contraption);
+        if (entry == null || !(contraption instanceof Entity entity)) return;
+        entry.posePartial = Math.min(1.0, partialTick);
+        entry.poseTick = entity.tickCount;
     }
 
     /** Hands the natives the labels of the body's contraptions, when they changed since the last push. */
@@ -274,13 +249,7 @@ public final class IplContraptionMaterial {
         long revision = map.contraptionRevision();
         for (KinematicContraption contraption : ship.getPlot().getContraptions()) {
             NativeEntry entry = NATIVE.get(contraption);
-            if (!(contraption instanceof Entity entity)) continue;
-            if (entry == null) {
-                if (DIAGNOSTICS && UNMOUNTED.add(entity)) {
-                    LOG.info("[IPL-CONTRAPTION] {} has no native collider on its body: no labels", entity.getUUID());
-                }
-                continue;
-            }
+            if (entry == null || !(contraption instanceof Entity entity)) continue;
             if (entry.map == map && entry.revision == revision) continue;
             entry.map = map;
             entry.revision = revision;
@@ -299,10 +268,6 @@ public final class IplContraptionMaterial {
                 }
             }
             IplRapierNatives.setContraptionLabels(entry.scene, entry.id, blocks, pieces);
-            if (DIAGNOSTICS) {
-                LOG.info("[IPL-CONTRAPTION] labels of {} (native {}): {} of {} blocks out of the native piece",
-                    entity.getUUID(), entry.id, n, shapeSize(entity));
-            }
         }
     }
 }

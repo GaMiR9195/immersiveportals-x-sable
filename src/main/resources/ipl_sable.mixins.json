@@ -122,7 +122,8 @@
     "client.ContraptionHandlerRemoteMixin",
     "client.CreateBearingSyncMixin",
     "client.CreateClockworkSyncMixin",
-    "client.CreateActuatorSyncMixin"
+    "client.CreateActuatorSyncMixin",
+    "client.ClientLevelGhostEntityMixin"
   ],
   "injectors": {
     "defaultRequire": 0

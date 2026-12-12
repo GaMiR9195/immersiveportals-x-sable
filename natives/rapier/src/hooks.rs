@@ -139,86 +139,6 @@ impl PhysicsHooks for SablePhysicsHooks {
     }
 }
 
-/// Contact log of contraptions on straddling bodies, on while a file `ipl-debug-mounted` exists in
-/// the game directory: `logs/ipl-natives-mounted.log`, contacts near or behind an aperture only.
-static MOUNTED_DEBUG: std::sync::OnceLock<Option<std::sync::Mutex<std::fs::File>>> = std::sync::OnceLock::new();
-static MOUNTED_DEBUG_LINES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-const MOUNTED_DEBUG_MAX_LINES: u32 = 20_000;
-
-fn mounted_debug() -> Option<&'static std::sync::Mutex<std::fs::File>> {
-    MOUNTED_DEBUG
-        .get_or_init(|| {
-            if !std::path::Path::new("ipl-debug-mounted").exists() {
-                return None;
-            }
-            std::fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open("logs/ipl-natives-mounted.log")
-                .ok()
-                .map(std::sync::Mutex::new)
-        })
-        .as_ref()
-}
-
-fn log_mounted_skip(reason: &str) {
-    use std::io::Write;
-    let Some(log) = mounted_debug() else {
-        return;
-    };
-    if MOUNTED_DEBUG_LINES.fetch_add(1, std::sync::atomic::Ordering::Relaxed) >= MOUNTED_DEBUG_MAX_LINES {
-        return;
-    }
-    if let Ok(mut file) = log.lock() {
-        let _ = writeln!(file, "skip: {reason}");
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn log_mounted_contact(
-    log: &std::sync::Mutex<std::fs::File>,
-    pieces: &crate::ipl_ext::IplPieces,
-    in_parent: &impl Fn(u8, DVec3) -> Option<DVec3>,
-    own: u8,
-    piece: u8,
-    label: u8,
-    block: rapier3d::glamx::IVec3,
-    old: Option<DVec3>,
-    centre: DVec3,
-    plot: DVec3,
-    info: &crate::ActiveLevelColliderInfo,
-) {
-    use std::io::Write;
-    for e in &pieces.edges {
-        let (Some(p), Some(c)) = (in_parent(e.parent, plot), in_parent(e.parent, centre)) else {
-            continue;
-        };
-        let rel = p - e.origin;
-        if rel.dot(e.normal) > 2.0 || rel.dot(e.axis_w).abs() > e.half_w + 2.0 || rel.dot(e.axis_h).abs() > e.half_h + 2.0 {
-            continue;
-        }
-        if MOUNTED_DEBUG_LINES.fetch_add(1, std::sync::atomic::Ordering::Relaxed) >= MOUNTED_DEBUG_MAX_LINES {
-            return;
-        }
-        let old_side = old.map(|o| (o - e.plot_origin).dot(e.plot_normal));
-        let line = format!(
-            "own={own} piece={piece} kept={} label={label} labels={} block=({},{},{}) edge={}->{} point_side={:.3} centre_side={:.3} old_side={:?} u={:.2}/{:.2} v={:.2}/{:.2}\n",
-            piece == own,
-            info.contraption_labels.len(),
-            block.x, block.y, block.z,
-            e.parent, e.child,
-            rel.dot(e.normal),
-            (c - e.origin).dot(e.normal),
-            old_side,
-            rel.dot(e.axis_w), e.half_w,
-            rel.dot(e.axis_h), e.half_h,
-        );
-        if let Ok(mut file) = log.lock() {
-            let _ = file.write_all(line.as_bytes());
-        }
-    }
-}
-
 static IPL_CLIP_DISABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
 static IPL_CLIP_FIRST_DROP: std::sync::Once = std::sync::Once::new();
 
@@ -267,7 +187,7 @@ impl SablePhysicsHooks {
                 continue;
             };
             if let Some(body_id) = info.mount {
-                Self::ipl_clip_mounted(context, handle, inward, normal, &sable_data, info, body_id);
+                self.ipl_clip_mounted(context, handle, inward, normal, &sable_data, info, body_id);
                 continue;
             }
             let (Some(pieces), Some(com)) = (info.pieces.as_deref(), info.center_of_mass) else {
@@ -296,6 +216,7 @@ impl SablePhysicsHooks {
             // manifold died with 0xc0000005 on solver worker threads). A far-separated
             // zero-friction contact, with cached impulses reset, cannot warm-start a ghost contact.
             let mut clipped = 0u64;
+            let manifold_voxel = self.manifold_voxel(context, handle);
             for c in context.solver_contacts.iter_mut() {
                 if crate::ipl_ext::ipl_contact_neutralized(c) {
                     continue;
@@ -316,18 +237,7 @@ impl SablePhysicsHooks {
                     pose.transform_point(surface) + normal.as_vec3() * (inward as f32 * 0.001);
                 let local = pose.inverse_transform_point(world);
                 let plot = local.as_dvec3() + com;
-                let voxel = self
-                    .manifold_info_map
-                    .list
-                    .get(&((*context.user_data >> 1) as usize))
-                    .and_then(|m| {
-                        if handle == context.collider1 {
-                            (m.col_a != 0).then_some(m.pos_a)
-                        } else {
-                            (m.col_b != 0).then_some(m.pos_b)
-                        }
-                    })
-                    .unwrap_or_else(|| plot.floor().as_ivec3());
+                let voxel = manifold_voxel.unwrap_or_else(|| plot.floor().as_ivec3());
                 let piece = pieces.classify_voxel(plot, voxel, |node, point| {
                     let local_point = (point - com).as_vec3();
                     if node == own {
@@ -351,10 +261,33 @@ impl SablePhysicsHooks {
         }
     }
 
+    /// The block of collider `handle` this manifold was built from, in that collider's own block
+    /// coordinates (the dispatcher builds one manifold per pair of collision boxes).
+    fn manifold_voxel(
+        &self,
+        context: &ContactModificationContext,
+        handle: rapier3d::geometry::ColliderHandle,
+    ) -> Option<rapier3d::glamx::IVec3> {
+        self.manifold_info_map
+            .list
+            .get(&((*context.user_data >> 1) as usize))
+            .and_then(|m| {
+                if handle == context.collider1 {
+                    (m.col_a != 0).then_some(m.pos_a)
+                } else {
+                    (m.col_b != 0).then_some(m.pos_b)
+                }
+            })
+    }
+
     /// Contacts of a kinematic contraption mounted on a straddling body: its native collider and
     /// each image keep only the contacts whose point lies in their piece, by the label of the
-    /// contraption block the point is on (`IplPieces::classify_mounted`).
+    /// contraption block the manifold was built from (`IplPieces::classify_mounted`), like the
+    /// body's own voxels. A witness on an edge of a turned block, pushed along the world normal,
+    /// leaves its block: the block is never guessed from the point.
+    #[allow(clippy::too_many_arguments)]
     fn ipl_clip_mounted(
+        &self,
         context: &mut ContactModificationContext,
         handle: rapier3d::geometry::ColliderHandle,
         inward: f64,
@@ -364,16 +297,12 @@ impl SablePhysicsHooks {
         body_id: LevelColliderID,
     ) {
         let Some(body) = sable_data.level_colliders.get(&body_id) else {
-            log_mounted_skip("no body collider");
             return;
         };
+        // A body without pieces straddles nothing: nothing to clip.
         let (Some(pieces), Some(com), Some(own_com)) =
             (body.pieces.as_deref(), body.center_of_mass, info.center_of_mass)
         else {
-            // A body without pieces straddles nothing: nothing to clip, nothing to log.
-            if body.pieces.is_some() {
-                log_mounted_skip("no centre of mass");
-            }
             return;
         };
         let own = if handle == info.collider {
@@ -412,6 +341,7 @@ impl SablePhysicsHooks {
             .copied()
             .unwrap_or(Pose::IDENTITY);
         let first = handle == context.collider1;
+        let voxel = self.manifold_voxel(context, handle);
         let manifold = &*context.manifold;
         for c in context.solver_contacts.iter_mut() {
             if crate::ipl_ext::ipl_contact_neutralized(c) {
@@ -427,8 +357,9 @@ impl SablePhysicsHooks {
             };
             let surface = subshape.map_or(local_point, |p| p * local_point);
             let world = pose.transform_point(surface) + normal.as_vec3() * (inward as f32 * 0.001);
-            let local = pose.inverse_transform_point(world).as_dvec3() + own_com;
-            let block = local.floor().as_ivec3();
+            let block = voxel.unwrap_or_else(|| {
+                (pose.inverse_transform_point(world).as_dvec3() + own_com).floor().as_ivec3()
+            });
             let label = info
                 .contraption_labels
                 .get(&(block.x, block.y, block.z))
@@ -442,12 +373,8 @@ impl SablePhysicsHooks {
             let old = info.label_pose.map(|label_pose| {
                 body_wrt.inverse_transform_point(label_pose.transform_point(local_centre)).as_dvec3() + com
             });
-            let piece = pieces.classify_mounted(label, old, centre, plot, &in_parent);
-            if piece != own {
+            if pieces.classify_mounted(label, old, centre, plot, &in_parent) != own {
                 neutralize_contact(c);
-            }
-            if let Some(log) = mounted_debug() {
-                log_mounted_contact(log, pieces, &in_parent, own, piece, label, block, old, centre, plot, info);
             }
         }
     }

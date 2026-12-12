@@ -77,7 +77,9 @@ public final class IplContraptionCollision {
             return;
         }
         IplPieceMap.Edge[] edges = tree.edges();
-        IplContraptionShape.Split split = shape.split(edges, tree.pieces().contraptionLabels(contraption.getUUID()));
+        IplPieceMap pieces = tree.pieces();
+        IplContraptionShape.Split split = shape.split(edges, pieces.contraptionLabels(contraption.getUUID()),
+            pieces.contraptionFrame(contraption.getUUID()));
         Object2IntOpenHashMap<BlockPos> index = new Object2IntOpenHashMap<>(shape.blocks.length);
         index.defaultReturnValue(-1);
         for (int i = 0; i < shape.blocks.length; i++) index.put(shape.blocks[i], i);

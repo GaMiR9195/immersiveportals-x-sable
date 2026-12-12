@@ -1,5 +1,6 @@
 package ipl.sable.client;
 
+import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.sublevel.ClientSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.companion.math.BoundingBox3d;
@@ -14,12 +15,15 @@ import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
 import ipl.sable.mixin.SubLevelAccessor;
 import ipl.sable.mixin.client.ClientSubLevelAccessor;
 import ipl.sable.mixin.client.SnapshotInterpolatorAccessor;
+import ipl.sable.transit.IplContraptions;
 import ipl.sable.transit.IplGrabLink;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -100,6 +104,8 @@ public final class IplParentDimSync {
         final int firstDestinationTick;
         int readyTicks;
         boolean stopDeferred;
+        /** Contraptions the server moved with the body: the ghost keeps drawing them until it hands over. */
+        final List<Entity> kept = new ArrayList<>(1);
 
         Ghost(ClientSubLevel sub, ResourceKey<Level> toDim, RemoteCallables.PortalMapping mapping,
               @Nullable Portal surrogate, long startMs, long fromFrame, int firstDestinationTick) {
@@ -185,14 +191,17 @@ public final class IplParentDimSync {
     public static void forget(UUID id) {
         PENDING_HANDOFFS.remove(id);
         FRAMES.remove(id);
-        GHOSTS.remove(id);
+        Ghost ghost = GHOSTS.remove(id);
+        if (ghost != null) release(ghost);
         IplStraddleSessionStore.clearAllVisualState(id);
     }
 
     public static void clear() {
         PENDING_HANDOFFS.clear();
         FRAMES.clear();
+        List<Ghost> ghosts = new ArrayList<>(GHOSTS.values());
         GHOSTS.clear();
+        ghosts.forEach(IplParentDimSync::release);
         EXPECTED_STOPS.clear();
         IplStraddleSessionStore.clear();
         IplGrabChainClient.clearAll();
@@ -430,8 +439,7 @@ public final class IplParentDimSync {
         UUID id = sub.getUniqueId();
         Ghost ghost = GHOSTS.get(id);
         if (ghost != null && ghost.sub == sub) {
-            GHOSTS.remove(id);
-            IplStraddleSessionStore.clearGhostView(id);
+            dropGhost(id, ghost);
             IplStraddleRenderCache.invalidateActivePasses();
             return;
         }
@@ -445,7 +453,7 @@ public final class IplParentDimSync {
         for (Map.Entry<UUID, Ghost> entry : new ArrayList<>(GHOSTS.entrySet())) {
             Ghost ghost = entry.getValue();
             if (ghost.sub.isRemoved()) {
-                if (GHOSTS.remove(entry.getKey(), ghost)) IplStraddleSessionStore.clearGhostView(entry.getKey());
+                dropGhost(entry.getKey(), ghost);
                 continue;
             }
             ClientSubLevel successor = IplClientProjections.findClientSub(entry.getKey(), ghost.toDim);
@@ -503,8 +511,48 @@ public final class IplParentDimSync {
             if (!ghost.stopDeferred) EXPECTED_STOPS.merge(ghost.sub.getLevel().dimension(), 1, Integer::sum);
             container.removeSubLevel(ghost.sub, SubLevelRemovalReason.REMOVED);
         }
-        if (GHOSTS.remove(id, ghost)) IplStraddleSessionStore.clearGhostView(id);
+        dropGhost(id, ghost);
         IplStraddleRenderCache.invalidateActivePasses();
+    }
+
+    private static void dropGhost(UUID id, Ghost ghost) {
+        if (!GHOSTS.remove(id, ghost)) return;
+        IplStraddleSessionStore.clearGhostView(id);
+        release(ghost);
+    }
+
+    /** The removals the ghost held back; it is no longer in {@link #GHOSTS}, so they go through. */
+    private static void release(Ghost ghost) {
+        for (Entity entity : ghost.kept) {
+            if (!entity.isRemoved() && entity.level() instanceof ClientLevel level) {
+                level.removeEntity(entity.getId(), Entity.RemovalReason.DISCARDED);
+            }
+        }
+        ghost.kept.clear();
+    }
+
+    /**
+     * {@code ClientLevel.removeEntity}: a contraption of a ghost, moved by the server with its body,
+     * stays with the ghost until the successor takes over, like the ghost's own blocks; the
+     * successor's copy is hidden meanwhile ({@link #ghostKeeps}). Whether the removal waits.
+     */
+    public static boolean keepWithGhost(ClientLevel level, int entityId) {
+        if (GHOSTS.isEmpty()) return false;
+        Entity entity = level.getEntity(entityId);
+        if (entity == null || !IplContraptions.isContraption(entity)
+            || !(Sable.HELPER.getContaining(entity) instanceof ClientSubLevel sub)) return false;
+        Ghost ghost = ghostOf(sub);
+        if (ghost == null) return false;
+        if (!ghost.kept.contains(entity)) ghost.kept.add(entity);
+        return true;
+    }
+
+    /** Whether a ghost still draws the contraption {@code id}. */
+    public static boolean ghostKeeps(UUID id) {
+        for (Ghost ghost : GHOSTS.values()) {
+            for (Entity entity : ghost.kept) if (entity.getUUID().equals(id)) return true;
+        }
+        return false;
     }
 
     public static final class RemoteCallables {

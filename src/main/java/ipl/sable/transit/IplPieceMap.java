@@ -10,6 +10,7 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.phys.Vec3;
@@ -46,7 +47,9 @@ import java.util.function.IntUnaryOperator;
  *
  * <p>Blocks of the contraptions mounted on the body carry labels too, by contraption UUID and
  * contraption-local block position ({@link #contraptionLabels}). Like voxel labels they are
- * history: a block changes piece only when its centre passes an aperture rectangle.
+ * history: a block changes piece only when its centre passes an aperture rectangle. Each
+ * contraption keeps the frame it stood in when its labels were made ({@link #contraptionFrame}),
+ * the start of the crossings its blocks make until the next labels.
  */
 public final class IplPieceMap {
 
@@ -68,6 +71,9 @@ public final class IplPieceMap {
     private final Map<UUID, Long2ByteOpenHashMap> contraptions = new HashMap<>();
     private final Set<UUID> dirtyContraptions = new HashSet<>();
     private long contraptionRevision;
+    /** Label-time local-to-plot frame of each contraption: origin, then the images of the unit axes. */
+    private final Map<UUID, double[]> contraptionFrames = new HashMap<>();
+    private boolean framesMoved;
 
     /** Index of a plot voxel inside its section: {@code x | y << 4 | z << 8} (vanilla compile order). */
     public static int index(int x, int y, int z) {
@@ -179,9 +185,12 @@ public final class IplPieceMap {
                 e.reference.shift(dsx * 16.0, dsz * 16.0));
         }
         setEdges(shifted);
+        contraptionFrames.replaceAll((id, frame) -> IplContraptionShape.shifted(frame, dsx * 16.0, dsz * 16.0));
+        framesMoved = true;
         revision++;
     }
 
+    /** Drops every label; contraption frames stay, the start of the next sweep. */
     public void clear() {
         dirty.addAll(sections.keySet());
         sections.clear();
@@ -280,6 +289,23 @@ public final class IplPieceMap {
         if (piece == NATIVE) labels.remove(block);
         else labels.put(block, (byte) piece);
         contraptionChanged(id);
+    }
+
+    /** Frame of contraption {@code id} when its labels were made, or null before its first sample. */
+    @Nullable
+    public double[] contraptionFrame(UUID id) {
+        return contraptionFrames.get(id);
+    }
+
+    public void setContraptionFrame(UUID id, double[] frame) {
+        if (!Arrays.equals(contraptionFrames.put(id, frame), frame)) framesMoved = true;
+    }
+
+    /** Whether a contraption frame changed since the last call. */
+    public boolean drainMovedFrames() {
+        boolean moved = framesMoved;
+        framesMoved = false;
+        return moved;
     }
 
     /** Bumped by every contraption label change. */
@@ -540,8 +566,9 @@ public final class IplPieceMap {
 
     /**
      * Full ({@code keys == null}) or partial label payload:
-     * {@code {s:[{k:long, l:byte[4096] | absent}], c:[{u:uuid, p:long[], l:byte[]}]}}. A partial
-     * payload carries the sections {@code keys} and the whole labels of {@code contraptionIds}.
+     * {@code {s:[{k:long, l:byte[4096] | absent}], c:[{u:uuid, p:long[], l:byte[]}], f:[{u:uuid, f:double[12]}]}}.
+     * A partial payload carries the sections {@code keys} and the whole labels of
+     * {@code contraptionIds}; every payload carries all contraption frames.
      */
     public CompoundTag encode(@Nullable long[] keys, Collection<UUID> contraptionIds) {
         CompoundTag root = new CompoundTag();
@@ -571,7 +598,21 @@ public final class IplPieceMap {
         ListTag blocks = new ListTag();
         for (UUID id : keys == null ? contraptions.keySet() : contraptionIds) blocks.add(contraptionTag(id));
         if (!blocks.isEmpty()) root.put("c", blocks);
+        if (!contraptionFrames.isEmpty()) root.put("f", framesTag());
         return root;
+    }
+
+    private ListTag framesTag() {
+        ListTag out = new ListTag();
+        for (Map.Entry<UUID, double[]> entry : contraptionFrames.entrySet()) {
+            CompoundTag t = new CompoundTag();
+            t.putUUID("u", entry.getKey());
+            ListTag values = new ListTag();
+            for (double v : entry.getValue()) values.add(DoubleTag.valueOf(v));
+            t.put("f", values);
+            out.add(t);
+        }
+        return out;
     }
 
     private CompoundTag contraptionTag(UUID id) {
@@ -619,6 +660,16 @@ public final class IplPieceMap {
             sections.clear();
             Arrays.fill(counts, 0);
             contraptions.clear();
+            contraptionFrames.clear();
+        }
+        ListTag frames = root.getList("f", Tag.TAG_COMPOUND);
+        for (int i = 0; i < frames.size(); i++) {
+            CompoundTag t = frames.getCompound(i);
+            ListTag values = t.getList("f", Tag.TAG_DOUBLE);
+            if (values.size() != 12) continue;
+            double[] frame = new double[12];
+            for (int k = 0; k < frame.length; k++) frame[k] = values.getDouble(k);
+            contraptionFrames.put(t.getUUID("u"), frame);
         }
         ListTag blocks = root.getList("c", Tag.TAG_COMPOUND);
         for (int i = 0; i < blocks.size(); i++) {

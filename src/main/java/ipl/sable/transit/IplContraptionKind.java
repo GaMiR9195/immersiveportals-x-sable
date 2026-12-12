@@ -17,8 +17,10 @@ public interface IplContraptionKind {
     boolean isHollow(Entity entity);
 
     /**
-     * The structure at {@code partialTick} in its own level's frame (the plot of its body), or null.
-     * Build it with {@link IplContraptionShape#of}.
+     * The structure at {@code partialTick} in its own level's frame (the plot of its body), or null:
+     * turned and moved (anchor included) as it is drawn and as Sable places it in physics, which
+     * asks for partial ticks between the previous and the current one. Build it with
+     * {@link IplContraptionShape#of}.
      */
     @Nullable
     IplContraptionShape shape(Entity entity, float partialTick);
