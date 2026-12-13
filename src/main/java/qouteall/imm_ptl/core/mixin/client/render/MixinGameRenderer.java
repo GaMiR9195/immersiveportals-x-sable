@@ -22,7 +22,6 @@ import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import qouteall.imm_ptl.core.ClientWorldLoader;
@@ -35,17 +34,16 @@ import qouteall.imm_ptl.core.render.CrossPortalViewRendering;
 import qouteall.imm_ptl.core.render.FrameCameraInputs;
 import qouteall.imm_ptl.core.render.FrontClipping;
 import qouteall.imm_ptl.core.render.GuiPortalRendering;
-import qouteall.imm_ptl.core.render.MyGameRenderer;
 import qouteall.imm_ptl.core.render.MyRenderHelper;
 import qouteall.imm_ptl.core.render.NameTagFootprints;
 import qouteall.imm_ptl.core.render.PortalPassView;
 import qouteall.imm_ptl.core.compat.iris_compatibility.IrisViewContexts;
 import qouteall.imm_ptl.core.render.TransformationManager;
+import qouteall.imm_ptl.core.render.ViewBobbing;
 import qouteall.imm_ptl.core.render.context_management.PortalRendering;
 import qouteall.imm_ptl.core.render.context_management.RenderStates;
 import qouteall.imm_ptl.core.render.renderer.PortalRenderer;
 import qouteall.imm_ptl.core.teleportation.ClientTeleportationManager;
-import qouteall.q_misc_util.Helper;
 
 @Mixin(GameRenderer.class)
 public abstract class MixinGameRenderer implements IEGameRenderer {
@@ -184,7 +182,20 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
         IPCGlobal.renderer.onHandRenderingEnded();
     }
     
-    // Camera mods' FOV and bobbing are evaluated by the player's view only, see FrameCameraInputs.
+    // Camera mods' FOV and bobbing are evaluated once per frame, see FrameCameraInputs and ViewBobbing.
+    
+    @Shadow
+    protected abstract void bobHurt(PoseStack poseStack, float partialTick);
+    
+    @Override
+    public void ip_bobHurt(PoseStack poseStack, float partialTick) {
+        bobHurt(poseStack, partialTick);
+    }
+    
+    @Override
+    public void ip_bobView(PoseStack poseStack, float partialTick) {
+        bobView(poseStack, partialTick);
+    }
     
     @WrapOperation(
         method = "renderLevel",
@@ -207,7 +218,10 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
         )
     )
     private void ip_shareHurtTilt(GameRenderer instance, PoseStack poseStack, float partialTick, Operation<Void> original) {
-        if (!FrameCameraInputs.replaysProjection()) {
+        if (FrameCameraInputs.isFrameView()) {
+            ViewBobbing.applyTilt(poseStack);
+        }
+        else {
             original.call(instance, poseStack, partialTick);
         }
     }
@@ -220,7 +234,8 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
         )
     )
     private void ip_shareViewBobbing(GameRenderer instance, PoseStack poseStack, float partialTick, Operation<Void> original) {
-        if (!FrameCameraInputs.replaysProjection()) {
+        // The frame's views take the whole stage with the hurt tilt (ViewBobbing).
+        if (!FrameCameraInputs.isFrameView()) {
             original.call(instance, poseStack, partialTick);
         }
     }
@@ -306,54 +321,6 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
                     worldRenderer -> worldRenderer.resize(int_1, int_2)
                 );
         }
-    }
-    
-    private static boolean portal_isRenderingHand = false;
-    
-    @Inject(method = "renderItemInHand", at = @At("HEAD"))
-    private void onRenderHandBegins(Camera camera, float f, Matrix4f matrix4f, CallbackInfo ci) {
-        portal_isRenderingHand = true;
-    }
-    
-    @Inject(method = "renderItemInHand", at = @At("RETURN"))
-    private void onRenderHandEnds(Camera camera, float f, Matrix4f matrix4f, CallbackInfo ci) {
-        portal_isRenderingHand = false;
-    }
-    
-    // not using ModifyArgs because ModifyArgs seems broken on Forge
-    @ModifyArg(
-        method = "bobView",
-        at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;translate(FFF)V"),
-        index = 0
-    )
-    private float modifyBobViewTranslateX(float f) {
-        return ip_scaleBobOffset(f);
-    }
-    
-    @ModifyArg(
-        method = "bobView",
-        at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;translate(FFF)V"),
-        index = 1
-    )
-    private float modifyBobViewTranslateY(float f) {
-        return ip_scaleBobOffset(f);
-    }
-    
-    @ModifyArg(
-        method = "bobView",
-        at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;translate(FFF)V"),
-        index = 2
-    )
-    private float modifyBobViewTranslateZ(float f) {
-        return ip_scaleBobOffset(f);
-    }
-    
-    /** The hand bobs as in vanilla; the view's bob offset fades near portals. */
-    private float ip_scaleBobOffset(float offset) {
-        if (portal_isRenderingHand) {
-            return offset;
-        }
-        return (float) (offset * RenderStates.getViewBobbingOffsetMultiplier());
     }
     
     // make sure that the portal rendering basic projection matrix is right

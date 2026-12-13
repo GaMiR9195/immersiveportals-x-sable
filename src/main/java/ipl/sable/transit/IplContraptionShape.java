@@ -4,6 +4,10 @@ import it.unimi.dsi.fastutil.longs.Long2ByteMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import org.jetbrains.annotations.Nullable;
+import org.joml.AxisAngle4d;
+import org.joml.Matrix3d;
+import org.joml.Quaterniond;
+import org.joml.Vector3d;
 
 import java.util.ArrayList;
 import java.util.BitSet;
@@ -34,6 +38,8 @@ public final class IplContraptionShape {
      * exist before a fast or turned corner gets within Rapier's contact prediction of the plane.
      */
     static final double PRE_ARM_MARGIN = 0.25;
+    /** Longest turn of one straight step along a turning block's arc: the chord stays within 1% of the radius. */
+    private static final double MAX_STEP_ANGLE = Math.PI / 12;
 
     public final Entity entity;
     /** Centre of the body block the contraption hangs on. */
@@ -126,10 +132,11 @@ public final class IplContraptionShape {
         BitSet nodes = new BitSet();
         List<IplPieceMap.Edge> cut = new ArrayList<>(1);
         double[] then = labelFrame == null ? null : new double[3];
+        Motion motion = labelFrame == null ? null : motionSince(labelFrame);
         for (int i = 0; i < blocks.length; i++) {
             int label = label(labels, i);
             if (then != null) centre(labelFrame, blocks[i], then, 0);
-            int piece = then == null ? label : carried(edges, label, then, i);
+            int piece = motion == null ? label : carried(edges, label, motion, i);
             pieces[i] = piece;
             across[i] = -1;
             acrossEdge[i] = -1;
@@ -165,11 +172,11 @@ public final class IplContraptionShape {
     }
 
     /**
-     * Piece of block {@code i} labelled {@code label} when its centre stood at {@code then}: moved
-     * through every rectangle it passed since, in time order ({@link IplPieceMap#voxelLabel} for a
-     * moving block).
+     * Piece of block {@code i} labelled {@code label} when the contraption stood where {@code motion}
+     * starts: moved through every rectangle it passed since, in time order
+     * ({@link IplPieceMap#voxelLabel} for a moving block).
      */
-    private int carried(IplPieceMap.Edge[] edges, int label, double[] then, int i) {
+    private int carried(IplPieceMap.Edge[] edges, int label, Motion motion, int i) {
         int piece = label;
         double after = -1.0;
         for (int pass = 0; pass < edges.length; pass++) {
@@ -178,8 +185,8 @@ public final class IplContraptionShape {
             for (IplPieceMap.Edge e : edges) {
                 if (piece != e.parent && piece != e.child) continue;
                 boolean forward = piece == e.parent;
-                double t = crossing(e.reference, e.aperture, then[0], then[1], then[2], x(i), y(i), z(i),
-                    forward, forward ? 0.0 : BACKWARD_MARGIN);
+                double t = crossing(e.reference, e.aperture, motion, 0.0, 1.0, i, forward,
+                    forward ? 0.0 : BACKWARD_MARGIN);
                 if (t > after && t < first) {
                     first = t;
                     next = e;
@@ -244,22 +251,86 @@ public final class IplContraptionShape {
     /**
      * Fraction of a sweep at which block {@code i} passes the aperture rectangle ({@code margin}
      * around it): front to back when {@code forward}, else back to front; NaN when it does not.
-     * The block moves from {@code then} (its centre at the last sample) to its centre now; the
-     * sweep covers the part {@code [from, to]} of that motion, in which the aperture moves from
-     * {@code before} to {@code now}.
+     * The block follows {@code motion} to its centre now; the sweep covers the part
+     * {@code [from, to]} of that motion, in which the aperture moves from {@code before} to
+     * {@code now}. A turning block is followed along its arc in short straight steps.
      */
-    double crossing(IplPieceMap.Aperture before, IplPieceMap.Aperture now, double[] then,
+    double crossing(IplPieceMap.Aperture before, IplPieceMap.Aperture now, Motion motion,
                     double from, double to, int i, boolean forward, double margin) {
-        return crossing(before, now,
-            lerp(then[0], x(i), from), lerp(then[1], y(i), from), lerp(then[2], z(i), from),
-            lerp(then[0], x(i), to), lerp(then[1], y(i), to), lerp(then[2], z(i), to), forward, margin);
+        int steps = motion.steps(to - from);
+        double[] a = motion.centre(this, i, from, new double[3]);
+        double[] b = new double[3];
+        IplPieceMap.Aperture apertureA = before;
+        for (int k = 1; k <= steps; k++) {
+            double u = (double) k / steps;
+            motion.centre(this, i, lerp(from, to, u), b);
+            IplPieceMap.Aperture apertureB = k == steps ? now : IplApertureSweep.interpolate(before, now, u);
+            double t = crossing(apertureA, apertureB, a[0], a[1], a[2], b[0], b[1], b[2], forward, margin);
+            if (!Double.isNaN(t)) return (k - 1 + t) / steps;
+            double[] swap = a;
+            a = b;
+            b = swap;
+            apertureA = apertureB;
+        }
+        return Double.NaN;
     }
 
-    /** Centre of block {@code i} under {@code frame} (the contraption's frame at another moment). */
-    double[] centreAt(double[] frame, int i) {
-        double[] out = new double[3];
-        centre(frame, blocks[i], out, 0);
-        return out;
+    /**
+     * The rigid motion of the contraption from frame {@code then} (another moment) to now: a turn
+     * about its sweep centre (its origin for a translating one) and the move left over.
+     */
+    public Motion motionSince(double[] then) {
+        Matrix3d turn = basis(frame).mul(basis(then).transpose());
+        Quaterniond rotation = new Quaterniond().setFromUnnormalized(turn);
+        if (rotation.w < 0.0) rotation.set(-rotation.x, -rotation.y, -rotation.z, -rotation.w);
+        AxisAngle4d axisAngle = new AxisAngle4d(rotation);
+        Vector3d pivot = sweep != null ? new Vector3d(sweep[0], sweep[1], sweep[2]) : new Vector3d(then[0], then[1], then[2]);
+        Vector3d originThen = new Vector3d(then[0], then[1], then[2]).sub(pivot);
+        rotation.transform(originThen);
+        Vector3d rest = new Vector3d(frame[0], frame[1], frame[2]).sub(pivot).sub(originThen);
+        return new Motion(then, pivot, new Vector3d(axisAngle.x, axisAngle.y, axisAngle.z), axisAngle.angle, rest);
+    }
+
+    private static Matrix3d basis(double[] frame) {
+        return new Matrix3d(frame[3], frame[4], frame[5], frame[6], frame[7], frame[8], frame[9], frame[10], frame[11]);
+    }
+
+    /**
+     * {@link #motionSince}: a block's centre turns by {@code angle} about {@code axis} through
+     * {@code pivot} and moves by {@code rest}, both in proportion; exact at both ends.
+     */
+    public static final class Motion {
+        private final double[] then;
+        private final Vector3d pivot;
+        private final Vector3d axis;
+        private final double angle;
+        private final Vector3d rest;
+        private final Vector3d scratch = new Vector3d();
+
+        private Motion(double[] then, Vector3d pivot, Vector3d axis, double angle, Vector3d rest) {
+            this.then = then;
+            this.pivot = pivot;
+            this.axis = axis;
+            this.angle = angle;
+            this.rest = rest;
+        }
+
+        /** Straight steps that follow the arc over {@code fraction} of the motion. */
+        int steps(double fraction) {
+            return Math.max(1, (int) Math.ceil(angle * fraction / MAX_STEP_ANGLE));
+        }
+
+        /** Centre of block {@code i} of {@code shape} at fraction {@code t} of the motion, into {@code out}. */
+        double[] centre(IplContraptionShape shape, int i, double t, double[] out) {
+            IplContraptionShape.centre(then, shape.blocks[i], out, 0);
+            Vector3d p = scratch.set(out[0], out[1], out[2]).sub(pivot);
+            if (angle != 0.0) p.rotateAxis(angle * t, axis.x, axis.y, axis.z);
+            p.add(pivot).fma(t, rest);
+            out[0] = p.x;
+            out[1] = p.y;
+            out[2] = p.z;
+            return out;
+        }
     }
 
     private static double crossing(IplPieceMap.Aperture before, IplPieceMap.Aperture now,

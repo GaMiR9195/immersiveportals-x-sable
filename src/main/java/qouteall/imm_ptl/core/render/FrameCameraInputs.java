@@ -13,7 +13,7 @@ import java.util.function.DoubleSupplier;
 
 /**
  * Camera inputs that the player's view evaluates once per frame and every other view of the frame
- * (portal passes, camera probes) reuses.
+ * (portal passes, the view through a portal) reuses.
  *
  * <p>Camera mods shape the view through NeoForge's camera angle event (shake, roll, sway) and
  * through the projection stage (FOV, bobbing, hurt tilt). Their listeners may keep state per call:
@@ -23,8 +23,9 @@ import java.util.function.DoubleSupplier;
  * <ul>
  *   <li>camera angles: the yaw and pitch offsets and the roll the listeners produced;</li>
  *   <li>FOV and the final projection, for portal passes that see the view's bobbing unscaled;</li>
- *   <li>the camera itself: a portal pass takes the view's camera instead of setting up its own,
- *   so mods hooked into {@code Camera.setup} run once per frame, for the player's view.</li>
+ *   <li>the camera itself: set up once at the start of the frame ({@link #setUpView}), kept by
+ *   the world render and taken by cross-portal views and portal passes, so mods hooked into
+ *   {@code Camera.setup} run once per frame.</li>
  * </ul>
  * Renders from other mods' cameras ({@link IplForeignPerspective}) are left alone.
  * Render thread only.
@@ -41,6 +42,8 @@ public final class FrameCameraInputs {
     
     /** The player's view camera once set up this frame. */
     private static @Nullable Camera viewCamera;
+    /** The view camera while {@link #setUpView} sets it up. */
+    private static @Nullable Camera settingUp;
     
     private static double fov = Double.NaN;
     private static @Nullable Matrix4f projection;
@@ -55,16 +58,41 @@ public final class FrameCameraInputs {
         viewCamera = null;
     }
     
-    /** {@code Camera.setup} of {@code camera} finished; the view's camera is kept for the portal passes. */
+    /**
+     * Sets up the player's view {@code camera} (the main camera) at the start of the frame, before
+     * it is decided which side of a portal the view is rendered from. It is the frame's only
+     * evaluation of the camera: the world render keeps it ({@link #isSetUp}), cross-portal views and
+     * portal passes mirror it, so camera mods (collision, smoothing, zoom) advance once per frame
+     * and the decision and the render see the same camera.
+     */
+    public static void setUpView(Camera camera, Runnable setup) {
+        settingUp = camera;
+        try {
+            setup.run();
+        } finally {
+            settingUp = null;
+        }
+        ViewBobbing.moveEye(camera);
+        viewCamera = camera;
+    }
+    
+    /** {@code Camera.setup} of {@code camera} finished; without an early set-up the view's camera is taken here. */
     public static void onSetUp(Camera camera) {
-        if (isRecordingView() && camera == Minecraft.getInstance().gameRenderer.getMainCamera()) {
+        if (viewCamera == null && isRecordingView() && camera == Minecraft.getInstance().gameRenderer.getMainCamera()) {
+            // A cross-portal view places its camera itself, already at the bobbing eye.
+            if (!WorldRenderInfo.isRendering()) ViewBobbing.moveEye(camera);
             viewCamera = camera;
         }
     }
     
-    /** The camera a portal pass's {@code camera} takes instead of being set up, or null to set it up. */
+    /** Whether {@code camera} is the view camera already set up this frame, kept by the world render. */
+    public static boolean isSetUp(Camera camera) {
+        return camera == viewCamera && settingUp == null && isRecordingView();
+    }
+    
+    /** The camera {@code camera} of a cross-portal view or portal pass takes instead of being set up, or null to set it up. */
     public static @Nullable Camera mirroredView(Camera camera) {
-        return viewCamera != null && camera != viewCamera && isReplayingPass() ? viewCamera : null;
+        return viewCamera != null && camera != viewCamera && (isRecordingView() || isReplayingPass()) ? viewCamera : null;
     }
     
     /** {@code GameRenderer.renderLevel} begins; {@code depth} is 1 when it is not nested. */
@@ -90,7 +118,7 @@ public final class FrameCameraInputs {
             post.run();
             return;
         }
-        if (isRecordingView() && camera == Minecraft.getInstance().gameRenderer.getMainCamera()) {
+        if (camera == settingUp || isRecordingView() && camera == Minecraft.getInstance().gameRenderer.getMainCamera()) {
             float baseYaw = event.getYaw();
             float basePitch = event.getPitch();
             post.run();
@@ -146,6 +174,11 @@ public final class FrameCameraInputs {
             projection = new Matrix4f(computed);
         }
         return computed;
+    }
+    
+    /** Inside the player's view of the frame or one of its portal passes, not another mod's camera. */
+    public static boolean isFrameView() {
+        return isRecordingView() || isReplayingPass();
     }
     
     private static boolean isRecordingView() {

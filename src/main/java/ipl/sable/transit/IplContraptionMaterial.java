@@ -151,7 +151,8 @@ public final class IplContraptionMaterial {
      * before the session opens) during the part {@code [from, to]} of this sample, while the aperture
      * moved from {@code before} to {@code now} (plot frame of {@code parent}). A block of the parent
      * passes front to back, one of the child back to front ({@code backwardMargin} around the
-     * rectangle, like the voxels' bridge slack). Blocks move from where the last sample saw them.
+     * rectangle, like the voxels' bridge slack). Blocks move from where the last sample saw them,
+     * a turning part along its arc.
      */
     static List<Crossing> crossings(ServerSubLevel ship, IplPieceMap map, int parent, int child,
                                     IplPieceMap.Aperture before, IplPieceMap.Aperture now,
@@ -162,11 +163,13 @@ public final class IplContraptionMaterial {
             double[] sampled = map.contraptionFrame(id);
             if (sampled == null) continue;
             Long2ByteMap labels = map.contraptionLabels(id);
+            IplContraptionShape.Motion motion = null;
             for (int i = 0; i < shape.blocks.length; i++) {
                 int label = shape.label(labels, i);
                 boolean forward = label == parent;
                 if (!forward && (child < 0 || label != child)) continue;
-                double t = shape.crossing(before, now, shape.centreAt(sampled, i), from, to, i, forward,
+                if (motion == null) motion = shape.motionSince(sampled);
+                double t = shape.crossing(before, now, motion, from, to, i, forward,
                     forward ? 0.0 : backwardMargin);
                 if (Double.isNaN(t)) continue;
                 if (out == null) out = new ArrayList<>(4);

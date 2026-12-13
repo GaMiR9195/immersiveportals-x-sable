@@ -39,7 +39,9 @@ public class RendererUsingStencil extends PortalRenderer {
     
     @Override
     public boolean replaceFrameBufferClearing() {
-        boolean skipClearing = WorldRenderInfo.isRendering();
+        // Only a portal pass keeps the frame (its content is limited by the stencil); a
+        // cross-portal view is the whole frame and clears like the player's view.
+        boolean skipClearing = PortalRendering.isRendering();
         if (skipClearing) {
             if (WorldRenderInfo.getTopRenderInfo().doRenderSky) {
                 RenderSystem.depthMask(false);

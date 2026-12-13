@@ -15,8 +15,9 @@ as their geometry touches the opening, particles fly through portals, and camera
    come out on the other side, also into another dimension. A particle in the middle of a portal is
    shown on both sides, cut exactly at the portal, from any angle, modded ones included.
 4) **Third person and camera mods**: shoulder cameras (Punchy and others), zoom animations when switching
-   views, and custom camera distances pass through portals smoothly, without hiding or fading your player
-   in portal views.
+   views, and custom camera distances pass through portals smoothly, also through several portals in a
+   row and within one dimension, without hiding or fading your player in portal views, getting stuck on blocks behind a portal,
+   jerky view bobbing or a red screen behind menus when the camera is on the other side.
 5) **Contraption stability**: contraptions on ships no longer disappear at crossing flips, late ship
    packets, or grazing camera angles, and windmills and other kinetic sources keep their speed across
    dimension moves without snapping back to their assembly angle.

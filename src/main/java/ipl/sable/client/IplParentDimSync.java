@@ -37,9 +37,11 @@ import qouteall.imm_ptl.core.portal.Portal;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -457,7 +459,8 @@ public final class IplParentDimSync {
                 continue;
             }
             ClientSubLevel successor = IplClientProjections.findClientSub(entry.getKey(), ghost.toDim);
-            boolean ready = successor != null && successor != ghost.sub && hasGeometry(successor);
+            boolean ready = successor != null && successor != ghost.sub && hasGeometry(successor)
+                && contraptionsArrived(ghost, successor);
             ghost.readyTicks = ready ? ghost.readyTicks + 1 : 0;
             // The successor draws only its own frame: it takes over once the stream shows that frame.
             boolean handOver = ghost.readyTicks >= GHOST_READY_TICKS && ghost.showsSuccessorFrame();
@@ -496,6 +499,23 @@ public final class IplParentDimSync {
             return anyGeometry;
         }
         return true;
+    }
+
+    /**
+     * Every contraption the ghost keeps has its copy in the successor's level with its structure:
+     * a copy arrives after the body, and its structure after it joins, so handing over on the
+     * body's geometry alone left the contraption drawn by nobody until its structure came.
+     */
+    private static boolean contraptionsArrived(Ghost ghost, ClientSubLevel successor) {
+        if (ghost.kept.isEmpty()) return true;
+        Set<UUID> missing = new HashSet<>();
+        for (Entity entity : ghost.kept) missing.add(entity.getUUID());
+        for (Entity copy : successor.getLevel().entitiesForRendering()) {
+            if (missing.contains(copy.getUUID()) && !copy.isRemoved() && !IplContraptions.isHollow(copy)) {
+                missing.remove(copy.getUUID());
+            }
+        }
+        return missing.isEmpty();
     }
 
     private static void finalizeGhost(UUID id, Ghost ghost) {

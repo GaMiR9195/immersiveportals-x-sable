@@ -7,7 +7,6 @@ import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
@@ -26,7 +25,6 @@ import qouteall.imm_ptl.core.miscellaneous.ClientPerformanceMonitor;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.animation.StableClientTimer;
 import qouteall.imm_ptl.core.render.CrossPortalEntityRenderer;
-import qouteall.imm_ptl.core.render.CrossPortalViewRendering;
 import qouteall.imm_ptl.core.render.ForceMainThreadRebuild;
 import qouteall.imm_ptl.core.render.MyRenderHelper;
 import qouteall.imm_ptl.core.render.QueryManager;
@@ -67,8 +65,6 @@ public class RenderStates {
     
     public static long renderStartNanoTime;
     
-    public static double viewBobFactor;
-    
     public static Matrix4f basicProjectionMatrix;
     
     public static Camera originalCamera;
@@ -108,8 +104,6 @@ public class RenderStates {
         FogRendererContext.update();
         
         renderStartNanoTime = System.nanoTime();
-        
-        updateViewBobbingFactor(cameraEntity);
         
         basicProjectionMatrix = null;
         originalCamera = MyRenderHelper.client.gameRenderer.getMainCamera();
@@ -152,59 +146,6 @@ public class RenderStates {
                     isLaggy = true;
                 }
             }
-        }
-    }
-    
-    /**
-     * The bob offset is a translation of the view: near a portal it could carry the view across
-     * the portal plane before the cross-portal view decides which side the camera is on, so it
-     * fades out there.
-     *
-     * <p>First person: fades between 2 and 1 blocks from the eyes to the nearest portal.
-     * Third person: the detached camera is what moves, not the eyes; bobbing fades only in a thin
-     * layer around a portal plane near the camera and stays as in vanilla elsewhere, including
-     * while the camera looks through a portal. The main camera of the last frame may already be
-     * moved to a portal's far side, so this frame's local camera position is probed.
-     */
-    private static void updateViewBobbingFactor(Entity cameraEntity) {
-        Minecraft client = MyRenderHelper.client;
-        if (!client.options.getCameraType().isFirstPerson() && client.level != null) {
-            Vec3 cameraPos = CrossPortalViewRendering.getLocalCameraPos(cameraEntity, getPartialTick());
-            double distance = getDistanceToNearestPortal(cameraPos);
-            setViewBobFactor(Mth.clamp((distance - 0.08) / 0.3, 0.0, 1.0));
-            return;
-        }
-        
-        double distance = getDistanceToNearestPortal(cameraEntity.getEyePosition(getPartialTick()));
-        setViewBobFactor(Mth.clamp(distance - 1, 0.0, 1.0));
-    }
-    
-    private static double getDistanceToNearestPortal(Vec3 pos) {
-        return CHelper.getClientNearbyPortals(16)
-            .mapToDouble(portal -> portal.getDistanceToNearestPointInPortal(pos))
-            .min().orElse(100.0);
-    }
-    
-    public static double getViewBobbingOffsetMultiplier() {
-        if (!IPGlobal.viewBobbingReduce) {
-            return 1;
-        }
-    
-        if (!WorldRenderInfo.isViewBobbingEnabled()) {
-            return 0;
-        }
-        
-        double allScaling = PortalRendering.getExtraModelViewScaling();
-        
-        return viewBobFactor * allScaling;
-    }
-    
-    private static void setViewBobFactor(double arg) {
-        if (arg < viewBobFactor) {
-            viewBobFactor = arg;
-        }
-        else {
-            viewBobFactor = Mth.lerp(0.1, viewBobFactor, arg);
         }
     }
     

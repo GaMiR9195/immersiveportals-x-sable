@@ -354,6 +354,10 @@ public class ClientTeleportationManager {
         
         McHelper.setEyePos(player, newThisTickEyePos, newLastTickEyePos);
         McHelper.updateBoundingBox(player);
+        if (fromDimension == toDimension) {
+            // The camera jumps within the level: visible sections are searched again from there.
+            client.levelRenderer.needsUpdate();
+        }
 
         float oldYRot = player.getYRot();
         Vec3 oldRealVelocity = McHelper.getWorldVelocity(player);

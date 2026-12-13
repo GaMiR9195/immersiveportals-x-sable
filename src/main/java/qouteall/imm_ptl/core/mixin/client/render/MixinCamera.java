@@ -77,6 +77,9 @@ public abstract class MixinCamera implements IECamera {
         boolean inverseView, float partialTick, Operation<Void> original
     ) {
         Camera self = (Camera) (Object) this;
+        if (FrameCameraInputs.isSetUp(self)) {
+            return;
+        }
         Camera view = FrameCameraInputs.mirroredView(self);
         if (view != null) {
             ip_mirror(view, area, focusedEntity, partialTick);
@@ -84,7 +87,8 @@ public abstract class MixinCamera implements IECamera {
             return;
         }
         PortalCameraClip.setup(
-            area, focusedEntity, () -> original.call(area, focusedEntity, thirdPerson, inverseView, partialTick)
+            area, focusedEntity, partialTick,
+            () -> original.call(area, focusedEntity, thirdPerson, inverseView, partialTick)
         );
         FrameCameraInputs.onSetUp(self);
     }

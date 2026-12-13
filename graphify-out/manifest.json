@@ -1236,10 +1236,10 @@
     "semantic_hash": "320c4c2747019360ce24380cb1e89ed3"
   },
   "src/main/java/ipl/sable/client/IplParentDimSync.java": {
-    "mtime": 1796942408.5811152,
-    "seen": 1797005235.6338608,
-    "ast_hash": "e9eb399b1ef140fc845886414ac2eb8e",
-    "semantic_hash": "e9eb399b1ef140fc845886414ac2eb8e"
+    "mtime": 1797197140.9016,
+    "seen": 1797197183.4081533,
+    "ast_hash": "289b9e86a4c4a4d371e47b04e9552dd6",
+    "semantic_hash": ""
   },
   "src/main/java/ipl/sable/client/IplPlotChunkRouting.java": {
     "mtime": 1796942408.5001779,
@@ -2334,15 +2334,15 @@
     "semantic_hash": "f6afb34a523c83886c7cda2360f381d8"
   },
   "src/main/java/ipl/sable/transit/IplContraptionMaterial.java": {
-    "mtime": 1796942411.213519,
-    "seen": 1797005235.6348917,
-    "ast_hash": "e5a892940c7943429d89febd73da4bbd",
-    "semantic_hash": "e5a892940c7943429d89febd73da4bbd"
+    "mtime": 1797195250.0513928,
+    "seen": 1797195308.21391,
+    "ast_hash": "a5cc62866ab5a783a0f89cb5189f366f",
+    "semantic_hash": ""
   },
   "src/main/java/ipl/sable/transit/IplContraptionShape.java": {
-    "mtime": 1797105749.529288,
-    "seen": 1797180214.2542405,
-    "ast_hash": "f55f3792161155e3fd35da0a9211d3dd",
+    "mtime": 1797195250.049809,
+    "seen": 1797195308.21391,
+    "ast_hash": "936999130c12c005eaafe37bb2b83868",
     "semantic_hash": ""
   },
   "src/main/java/ipl/sable/transit/IplContraptions.java": {
@@ -3198,10 +3198,10 @@
     "semantic_hash": "265401c3d6cb31f230c2c2e8a0180f37"
   },
   "src/main/java/qouteall/imm_ptl/core/ducks/IEGameRenderer.java": {
-    "mtime": 1796942413.024968,
-    "seen": 1797005235.6348917,
-    "ast_hash": "1a45c2da423a08dcb86a0ee2aa8b855c",
-    "semantic_hash": "1a45c2da423a08dcb86a0ee2aa8b855c"
+    "mtime": 1797196932.694078,
+    "seen": 1797197183.4091742,
+    "ast_hash": "67bbac0e5f3900d5f252b1ee14982829",
+    "semantic_hash": ""
   },
   "src/main/java/qouteall/imm_ptl/core/ducks/IEMinecraftClient.java": {
     "mtime": 1796942413.2857757,
@@ -3528,10 +3528,10 @@
     "semantic_hash": "26d743b1c48b4470eaf9b3cafe93ba7a"
   },
   "src/main/java/qouteall/imm_ptl/core/mixin/client/render/MixinCamera.java": {
-    "mtime": 1796942414.1078966,
-    "seen": 1797005235.6348917,
-    "ast_hash": "9f73533ce6ebc27fb43e4ec527af2ca3",
-    "semantic_hash": "9f73533ce6ebc27fb43e4ec527af2ca3"
+    "mtime": 1797198532.1482253,
+    "seen": 1797198608.570532,
+    "ast_hash": "d33e5483041b805e0fe348b6d4de164a",
+    "semantic_hash": ""
   },
   "src/main/java/qouteall/imm_ptl/core/mixin/client/render/MixinEntityRenderDispatcher.java": {
     "mtime": 1797107022.4731276,
@@ -3552,10 +3552,10 @@
     "semantic_hash": "56c41bbe42f5267ef9a82c60d3d53e89"
   },
   "src/main/java/qouteall/imm_ptl/core/mixin/client/render/MixinGameRenderer.java": {
-    "mtime": 1796942414.1918602,
-    "seen": 1797005235.6348917,
-    "ast_hash": "edad649eb6d4a2a386c98c2885be591d",
-    "semantic_hash": "edad649eb6d4a2a386c98c2885be591d"
+    "mtime": 1797196977.0556486,
+    "seen": 1797197183.4091742,
+    "ast_hash": "6835b8a70dac1be1f485b49c0f89f742",
+    "semantic_hash": ""
   },
   "src/main/java/qouteall/imm_ptl/core/mixin/client/render/MixinGlStateManager.java": {
     "mtime": 1796942414.0697596,
@@ -4776,10 +4776,10 @@
     "semantic_hash": ""
   },
   "src/main/java/qouteall/imm_ptl/core/render/CrossPortalViewRendering.java": {
-    "mtime": 1796942418.0700853,
-    "seen": 1797005235.6358886,
-    "ast_hash": "93c4d4df2cb0673fd807c563f04fa690",
-    "semantic_hash": "93c4d4df2cb0673fd807c563f04fa690"
+    "mtime": 1797199490.263183,
+    "seen": 1797199550.8320198,
+    "ast_hash": "795cbed1350940c19af7cc0f3d22e97f",
+    "semantic_hash": ""
   },
   "src/main/java/qouteall/imm_ptl/core/render/ForceMainThreadRebuild.java": {
     "mtime": 1796942418.03259,
@@ -4788,10 +4788,10 @@
     "semantic_hash": "5330d7b87ebba2720a883c63fc054a80"
   },
   "src/main/java/qouteall/imm_ptl/core/render/FrameCameraInputs.java": {
-    "mtime": 1796942418.0067592,
-    "seen": 1797005235.6358886,
-    "ast_hash": "4336787fe3569faaf6aa21f25c76135d",
-    "semantic_hash": "4336787fe3569faaf6aa21f25c76135d"
+    "mtime": 1797198569.094667,
+    "seen": 1797198608.570532,
+    "ast_hash": "15a7121a7dcc517c913442564aa1b646",
+    "semantic_hash": ""
   },
   "src/main/java/qouteall/imm_ptl/core/render/FrontClipping.java": {
     "mtime": 1796942417.9423175,
@@ -4860,10 +4860,10 @@
     "semantic_hash": "74349795409d96c1c986653641ce15b1"
   },
   "src/main/java/qouteall/imm_ptl/core/render/PortalCameraClip.java": {
-    "mtime": 1796942418.0189643,
-    "seen": 1797005235.6358886,
-    "ast_hash": "7181fb8bd740dea8d5b220a59fc1c9c4",
-    "semantic_hash": "7181fb8bd740dea8d5b220a59fc1c9c4"
+    "mtime": 1797193482.2218766,
+    "seen": 1797193670.0102212,
+    "ast_hash": "e93358565df85ccd3f18cb8a67e92b2c",
+    "semantic_hash": ""
   },
   "src/main/java/qouteall/imm_ptl/core/render/PortalEntityRenderer.java": {
     "mtime": 1796942418.2010896,
@@ -4962,10 +4962,10 @@
     "semantic_hash": "f144981f46a4441d2d755bc3df2c34a2"
   },
   "src/main/java/qouteall/imm_ptl/core/render/context_management/RenderStates.java": {
-    "mtime": 1796942418.3684835,
-    "seen": 1797005235.6358886,
-    "ast_hash": "7a8b5f682d9af86ff3089ee02ad4aa92",
-    "semantic_hash": "7a8b5f682d9af86ff3089ee02ad4aa92"
+    "mtime": 1797194402.9683535,
+    "seen": 1797194445.5034676,
+    "ast_hash": "fa9972830151c35fca5a662d71fd3669",
+    "semantic_hash": ""
   },
   "src/main/java/qouteall/imm_ptl/core/render/context_management/StaticFieldsSwappingManager.java": {
     "mtime": 1796942418.393253,
@@ -4974,8 +4974,8 @@
     "semantic_hash": "d6ad9f9b3863b0f5a3bd928eb47b883a"
   },
   "src/main/java/qouteall/imm_ptl/core/render/context_management/WorldRenderInfo.java": {
-    "mtime": 1796942418.3549726,
-    "seen": 1797005235.6358886,
+    "mtime": 1797196977.0545971,
+    "seen": 1797197183.4101784,
     "ast_hash": "b749a2e46910e987bee8764090059d1c",
     "semantic_hash": "b749a2e46910e987bee8764090059d1c"
   },
@@ -5016,16 +5016,16 @@
     "semantic_hash": "ba109550681b84e897f796e053e3acc1"
   },
   "src/main/java/qouteall/imm_ptl/core/render/renderer/RendererUsingStencil.java": {
-    "mtime": 1796942418.5568204,
-    "seen": 1797005235.6358886,
-    "ast_hash": "ab7103b4c6775ef5022c7ed4e8ba4f5d",
-    "semantic_hash": "ab7103b4c6775ef5022c7ed4e8ba4f5d"
+    "mtime": 1797197054.7400281,
+    "seen": 1797197183.4101784,
+    "ast_hash": "71dcc7b0155d46616dfe1d4db354f820",
+    "semantic_hash": ""
   },
   "src/main/java/qouteall/imm_ptl/core/teleportation/ClientTeleportationManager.java": {
-    "mtime": 1796942418.621174,
-    "seen": 1797005235.6358886,
-    "ast_hash": "a4ae6c4a65c99ceda75d21af2ffecff9",
-    "semantic_hash": "a4ae6c4a65c99ceda75d21af2ffecff9"
+    "mtime": 1797198532.151546,
+    "seen": 1797198608.570532,
+    "ast_hash": "02bfc5fb5df5ea4c50c619cc1116b4ac",
+    "semantic_hash": ""
   },
   "src/main/java/qouteall/imm_ptl/core/teleportation/ClippedQuadConsumer.java": {
     "mtime": 1796942418.5958357,
@@ -6144,9 +6144,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797159176.167819,
-    "seen": 1797180214.2562404,
-    "ast_hash": "17a98886a5b53b86fd4cb7a10faf75a5",
+    "mtime": 1797198569.0972066,
+    "seen": 1797198608.5720832,
+    "ast_hash": "50d182a5ffb4b45cb0799392e22dbe0d",
     "semantic_hash": ""
   },
   "README060NEW.md": {
@@ -6156,9 +6156,9 @@
     "semantic_hash": "e5759b0b98bc8eb23485073b30465872"
   },
   "changelog.md": {
-    "mtime": 1797159176.202049,
-    "seen": 1797180214.2562404,
-    "ast_hash": "58d842863761f3930cad3e1b7ac3996c",
+    "mtime": 1797199518.6805751,
+    "seen": 1797199550.8330383,
+    "ast_hash": "84cd948178535c91ec8517c25c08e079",
     "semantic_hash": ""
   },
   "docs/HOWEVERYTHINGWORKS.md": {
@@ -6363,6 +6363,18 @@
     "mtime": 1797107162.8112965,
     "seen": 1797180214.2542405,
     "ast_hash": "cd4963d36f4a2ad17134cb5989cf8a60",
+    "semantic_hash": ""
+  },
+  "src/main/java/qouteall/imm_ptl/core/render/PortalCameraPath.java": {
+    "mtime": 1797193448.120158,
+    "seen": 1797193670.0102212,
+    "ast_hash": "0afb2006449f9fd1e9f48342298e3e5c",
+    "semantic_hash": ""
+  },
+  "src/main/java/qouteall/imm_ptl/core/render/ViewBobbing.java": {
+    "mtime": 1797196910.7792025,
+    "seen": 1797197183.4101784,
+    "ast_hash": "4db0b752676426bf9cb91eae5a462a35",
     "semantic_hash": ""
   }
 }

@@ -23,7 +23,8 @@ portals by their rendered geometry, particles fly through portals, and every cam
     (`IplContraptionMaterial`, Sable moves it per substep between two ticks). Each contraption keeps
     the frame it stood in when its labels were made (`IplPieceMap.contraptionFrame`, synced with the
     labels): until the next labels, physics, entity collision and rendering carry every block through
-    the openings it passed since (`IplContraptionShape.split`), so a fast turning part never lags
+    the openings it passed since (`IplContraptionShape.split`), a turning part along its arc, not the chord
+    (`IplContraptionShape.Motion`), so a fast turning part never lags
     behind its labels. A new contraption starts in the piece of the block it hangs on. The labels end
     and flip with the ship's and reach the natives through `setContraptionLabels`.
   - Physics: every image of the ship carries an image of the contraption at its place on the ship
@@ -57,7 +58,8 @@ portals by their rendered geometry, particles fly through portals, and every cam
     contraptions keep their controller when the ship gets another plot slot (it is moved before the
     contraption is sent, so clients hang it on the same block as the server) and are driven by it at
     once, a moved contraption starts at rest at its angle, mobs riding them move with them, and the
-    ship's ghost on the client keeps its contraptions until the moved ship takes over, which shows
+    ship's ghost on the client keeps its contraptions until the moved ship takes over, once their copies
+    have arrived with their structure (`contraptionsArrived`); the moved ship shows
     them only then, like its blocks (`IplParentDimSync.keepWithGhost`).
   - Performance: the per-tick portal lookup of every ship bounds its contraptions by a cached
     radius around their anchor instead of walking their blocks (`IplContraptionKind.reach`); a
@@ -138,7 +140,25 @@ portals by their rendered geometry, particles fly through portals, and every cam
   camera on its own fixed 4-block ray behind the eyes, ignoring where the camera really was: shoulder
   cameras did not cross around the middle of the portal, and zooming in or out when switching the
   view stayed frozen at the portal. Now the block collision of any camera (vanilla's or a mod's)
-  passes portal openings, and the view is rendered from wherever the camera itself ends up.
+  passes portal openings, also several in a row (portals right behind or facing each other,
+  `PortalCameraPath`), and the view is rendered from wherever the camera itself ends up, beyond
+  all of them. Blocks behind a portal no longer stop a camera whose eyes touch the opening. The
+  camera is set up once, at the start of the frame: the side of a portal is decided on the camera
+  that is rendered, and camera mods (collision, smoothing, zoom) advance once per frame
+  (`FrameCameraInputs.setUpView`).
+- **View bobbing near portals.** Bobbing faded out within 2 blocks of a portal, and the view
+  jumped when the bobbing eye crossed an opening on another frame than the camera. The bobbing
+  stage (vanilla's and that of mods in `bobView` and `bobHurt`) is now evaluated once per frame
+  and its move of the eye is part of the camera, so it passes portals like the camera itself;
+  the projection keeps the sway and tilt (`ViewBobbing`). A first-person view through a portal
+  keeps the hand.
+- **World partly missing after a teleport within a dimension.** For a frame after passing a
+  same-dimension portal, part of the world was not drawn: the visible sections are now searched
+  again from the new position (`ClientTeleportationManager`).
+- **Screens over a view through a portal.** With the camera beyond a portal, an open screen hid
+  the world behind it in the fog colour of that dimension, and outlined buttons with it: the
+  view kept the previous frame's depth. It clears like the normal view now
+  (`RendererUsingStencil.replaceFrameBufferClearing`).
 - **Particles missing in portal views.** A portal view drew no particles at all once four portals
   had been rendered in the frame, and dropped every particle less than half a block past the view's
   exit: what came out of a portal stayed invisible right at the exit.

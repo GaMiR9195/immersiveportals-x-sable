@@ -12,4 +12,8 @@ public interface IEGameRenderer {
     void ip_setCamera(Camera camera);
     
     void ip_setIsRenderingPanorama(boolean cond);
+    
+    void ip_bobHurt(PoseStack poseStack, float partialTick);
+    
+    void ip_bobView(PoseStack poseStack, float partialTick);
 }
