@@ -17,6 +17,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector3d;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -65,7 +66,9 @@ final class IplModelCapture {
 		PoseStack pose = new PoseStack();
 		pose.mulPose(new Matrix4f(new Matrix4d(worldToDraw).mul(anchor.blockToWorld())));
 		int light = LevelRenderer.getLightColor(anchor.level(), anchor.pos());
-		Runnable draw = () -> renderer.render(be, partialTick, pose, out, light, OverlayTexture.NO_OVERLAY);
+		Runnable draw = () -> IrisInterface.invoker.runWithBlockEntityContext(
+			be, out, wrapped -> renderer.render(be, partialTick, pose, wrapped, light, OverlayTexture.NO_OVERLAY)
+		);
 		depth++;
 		IplStraddleRenderState.suspendPose();
 		try {

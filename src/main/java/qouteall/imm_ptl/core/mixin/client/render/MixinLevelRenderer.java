@@ -28,6 +28,7 @@ import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import ipl.sable.SableBridge;
 import ipl.sable.render.IplForeignPerspective;
 import ipl.sable.render.clip.IplClipPlanes;
+import ipl.sable.render.route.IplEntityPortalModels;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.entity.Entity;
@@ -159,7 +160,15 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
                 return;
             }
             FrontClipping.beginLevelPass();
-            original.call(deltaTracker, renderBlockOutline, camera, gameRenderer, lightTexture, modelView, projection);
+            float passPartialTick = deltaTracker.getGameTimeDeltaPartialTick(
+                this.level == null || !this.level.tickRateManager().runsNormally()
+            );
+            IplEntityPortalModels.beginPass(this.level, camera.getPosition(), passPartialTick);
+            try {
+                original.call(deltaTracker, renderBlockOutline, camera, gameRenderer, lightTexture, modelView, projection);
+            } finally {
+                IplEntityPortalModels.endPass(this.level);
+            }
         } finally {
             IplClipPlanes.endPass();
         }
@@ -223,7 +232,7 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
     private void onEndRenderingEntities(
         DeltaTracker deltaTracker, boolean bl, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f matrix4f, Matrix4f matrix4f2, CallbackInfo ci, @Local PoseStack poseStack
     ) {
-        CrossPortalEntityRenderer.onEndRenderingEntitiesAndBlockEntities(poseStack);
+        CrossPortalEntityRenderer.onEndRenderingEntitiesAndBlockEntities(poseStack, this.renderBuffers.bufferSource());
     }
     
     @Inject(
@@ -420,14 +429,15 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         PoseStack matrixStack,
         MultiBufferSource vertexConsumerProvider
     ) {
-        CrossPortalEntityRenderer.beforeRenderingEntity(entity, matrixStack);
-        renderEntity(
-            entity,
-            cameraX, cameraY, cameraZ,
-            partialTick,
-            matrixStack, vertexConsumerProvider
+        IplEntityPortalModels.renderInLevelPass(
+            entity, partialTick, matrixStack, vertexConsumerProvider,
+            () -> renderEntity(
+                entity,
+                cameraX, cameraY, cameraZ,
+                partialTick,
+                matrixStack, vertexConsumerProvider
+            )
         );
-        CrossPortalEntityRenderer.afterRenderingEntity(entity);
     }
     
     

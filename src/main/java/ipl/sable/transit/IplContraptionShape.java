@@ -29,6 +29,11 @@ public final class IplContraptionShape {
     static final double BLOCK_RADIUS = 0.8660254037844386;
     /** Lateral slack of a block passing an aperture back to front (the voxels' bridge slack). */
     static final double BACKWARD_MARGIN = 0.5;
+    /**
+     * Extra reach in front of an aperture at which an entering block opens its session: the images
+     * exist before a fast or turned corner gets within Rapier's contact prediction of the plane.
+     */
+    static final double PRE_ARM_MARGIN = 0.25;
 
     public final Entity entity;
     /** Centre of the body block the contraption hangs on. */
@@ -205,13 +210,13 @@ public final class IplContraptionShape {
 
     /**
      * Pieces the contraption holds open: the pieces its blocks are in, and across one edge out of
-     * them, the other side when its swept volume touches that edge's aperture (a turning part comes
-     * back). Never transitive: holding a session cannot reach pieces the contraption is not near.
+     * them, the other side when it touches that edge's aperture (a block lying across it, or for a
+     * turning contraption its swept volume: a turning part comes back). Never transitive: holding
+     * a session cannot reach pieces the contraption is not near.
      */
     public BitSet held(IplPieceMap.Edge[] edges, @Nullable Long2ByteMap labels) {
         BitSet in = split(edges, labels, null).nodes();
         BitSet out = (BitSet) in.clone();
-        if (sweep == null) return out;
         for (IplPieceMap.Edge e : edges) {
             boolean parent = in.get(e.parent), child = in.get(e.child);
             if (parent != child && touches(e.aperture)) out.set(parent ? e.child : e.parent);
@@ -220,12 +225,16 @@ public final class IplContraptionShape {
     }
 
     /**
-     * Whether a block of piece {@code node} lies across {@code aperture} (plot frame of that piece)
-     * with its centre in front: the contraption is entering it, like a body voxel touching it.
+     * Whether a block of piece {@code node} lies across {@code aperture} (plot frame of that piece),
+     * or is about to ({@link #PRE_ARM_MARGIN}), with its centre in front: the contraption is
+     * entering it, like a body voxel touching it.
      */
     public boolean entering(IplPieceMap.Aperture aperture, @Nullable Long2ByteMap labels, int node) {
         for (int i = 0; i < blocks.length; i++) {
-            if (label(labels, i) == node && aperture.side(x(i), y(i), z(i)) >= 0.0 && liesAcross(aperture, i)) {
+            if (label(labels, i) != node) continue;
+            double side = aperture.side(x(i), y(i), z(i));
+            if (side >= 0.0 && side <= BLOCK_RADIUS + PRE_ARM_MARGIN
+                && aperture.laterallyInside(x(i), y(i), z(i), BLOCK_RADIUS)) {
                 return true;
             }
         }
@@ -265,7 +274,11 @@ public final class IplContraptionShape {
             && Math.abs(at.v(hx, hy, hz)) <= at.halfH() + margin ? t : Double.NaN;
     }
 
-    /** Whether the contraption lies across {@code aperture}'s plane over its rectangle, or may swing there. */
+    /**
+     * Whether the contraption lies across {@code aperture}'s plane over its rectangle, or may swing
+     * there; a translating one also while a block is about to enter ({@link #PRE_ARM_MARGIN}), so a
+     * session it opened is not dropped before the block reaches the plane.
+     */
     public boolean touches(IplPieceMap.Aperture a) {
         if (sweep != null) {
             double r = sweep[3];
@@ -273,13 +286,12 @@ public final class IplContraptionShape {
                 && Math.abs(a.u(sweep[0], sweep[1], sweep[2])) <= a.halfW() + r
                 && Math.abs(a.v(sweep[0], sweep[1], sweep[2])) <= a.halfH() + r;
         }
-        for (int i = 0; i < blocks.length; i++) if (liesAcross(a, i)) return true;
+        for (int i = 0; i < blocks.length; i++) {
+            double side = a.side(x(i), y(i), z(i));
+            if (side >= -BLOCK_RADIUS && side <= BLOCK_RADIUS + PRE_ARM_MARGIN
+                && a.laterallyInside(x(i), y(i), z(i), BLOCK_RADIUS)) return true;
+        }
         return false;
-    }
-
-    /** Whether block {@code i} may cross the aperture's plane within its rectangle (either way). */
-    private boolean liesAcross(IplPieceMap.Aperture a, int i) {
-        return Math.abs(a.side(x(i), y(i), z(i))) <= BLOCK_RADIUS && a.laterallyInside(x(i), y(i), z(i), BLOCK_RADIUS);
     }
 
     /** {@code [minX, minY, minZ, maxX, maxY, maxZ]} of everything the contraption covers or sweeps. */

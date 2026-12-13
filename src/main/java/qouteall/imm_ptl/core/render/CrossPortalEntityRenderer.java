@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import de.nick1st.imm_ptl.events.ClientCleanupEvent;
 import de.nick1st.imm_ptl.events.DimensionEvents;
 import ipl.sable.SableBridge;
+import ipl.sable.render.route.IplEntityPortalModels;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -53,8 +54,8 @@ import java.util.List;
 public class CrossPortalEntityRenderer {
     private static final Minecraft client = Minecraft.getInstance();
     
-    /** How far an entity may move between its tick position and its rendered position. */
-    private static final double ENTITY_SEARCH_MARGIN = 2.0;
+    /** How far an entity or its held/custom model may reach beyond a portal's bounding box. */
+    private static final double ENTITY_SEARCH_MARGIN = 8.0;
     
     /** Teleportable portals of each client level, refreshed every tick. */
     private static final IdentityHashMap<ClientLevel, List<Portal>> teleportablePortals = new IdentityHashMap<>();
@@ -81,6 +82,7 @@ public class CrossPortalEntityRenderer {
     private static void cleanUp() {
         teleportablePortals.clear();
         crossings.clear();
+        IplEntityPortalModels.cleanUp();
     }
     
     private static void refreshPortals() {
@@ -109,6 +111,7 @@ public class CrossPortalEntityRenderer {
     /** Start of a frame (and again after a teleport): the crossings at the rendered positions. */
     public static void updateCrossings(float partialTick) {
         crossings.clear();
+        IplEntityPortalModels.onFrameStart(partialTick);
         if (!isCrossPortalRenderingEnabled()) {
             return;
         }
@@ -145,11 +148,10 @@ public class CrossPortalEntityRenderer {
     }
     
     private static boolean isCrossing(Entity entity, Portal portal, float partialTick) {
-        Vec3 renderOffset = entity.getPosition(partialTick).subtract(entity.position());
-        AABB renderBox = entity.getBoundingBox().move(renderOffset);
+        AABB renderBox = IplEntityPortalModels.effectiveWorldBox(entity, partialTick);
         return renderBox.intersects(portal.getBoundingBox())
             && CollisionHelper.mayEntityCollideWithPortal(
-                entity, portal, entity.getEyePosition(partialTick), renderBox
+                entity, portal, getRenderingCameraPos(entity), renderBox
             );
     }
     
@@ -177,7 +179,9 @@ public class CrossPortalEntityRenderer {
         return IPGlobal.correctCrossPortalEntityRendering;
     }
     
-    public static void onEndRenderingEntitiesAndBlockEntities(PoseStack matrixStack) {
+    public static void onEndRenderingEntitiesAndBlockEntities(
+        PoseStack matrixStack, MultiBufferSource.BufferSource buffers
+    ) {
         isRenderingEntityNormally = false;
         
         FrontClipping.disableClipping();
@@ -186,6 +190,7 @@ public class CrossPortalEntityRenderer {
             return;
         }
         
+        IplEntityPortalModels.drawPass(buffers);
         renderEntityProjections(matrixStack);
     }
     
@@ -237,15 +242,22 @@ public class CrossPortalEntityRenderer {
             return;
         }
         
+        List<Entity> fallbacks = IplEntityPortalModels.fallbackEntities();
+        if (fallbacks.isEmpty()) {
+            return;
+        }
+        
         ResourceKey<Level> clientDim = client.level.dimension();
         
-        crossings.forEach((entity, portals) -> {
+        for (Entity entity : fallbacks) {
+            List<Portal> portals = crossings.get(entity);
+            if (portals == null) continue;
             for (Portal portal : portals) {
                 if (!(portal instanceof Mirror) && portal.getDestDim() == clientDim) {
                     renderProjectedEntity(entity, portal, matrixStack);
                 }
             }
-        });
+        }
     }
     
     public static boolean hasIntersection(
@@ -274,7 +286,13 @@ public class CrossPortalEntityRenderer {
         FrontClipping.disableClipping();
         client.renderBuffers().bufferSource().endBatch();
         
-        FrontClipping.setupProjectionClipping(collidingPortal, matrixStack.last().pose());
+        boolean forceInnerClipForFirstPerson = entity instanceof LocalPlayer
+            && client.options.getCameraType().isFirstPerson();
+        if (forceInnerClipForFirstPerson) {
+            FrontClipping.setupInnerClipping(collidingPortal.getInnerClipping(), matrixStack.last().pose(), 0);
+        } else {
+            FrontClipping.setupProjectionClipping(collidingPortal, matrixStack.last().pose());
+        }
         try {
             renderEntity(entity, collidingPortal, matrixStack);
             client.renderBuffers().bufferSource().endBatch();
@@ -303,10 +321,8 @@ public class CrossPortalEntityRenderer {
         
         if (PortalRendering.isRendering()) {
             Portal renderingPortal = PortalRendering.getRenderingPortal();
-            
-            Vec3 transformedEntityPos = newEyePos.subtract(McHelper.getEyeOffset(entity));
-            AABB transformedBoundingBox = McHelper.getBoundingBoxWithMovedPosition(entity, transformedEntityPos);
-            
+            AABB modelBox = IplEntityPortalModels.effectiveWorldBox(entity, RenderStates.getPartialTick());
+            AABB transformedBoundingBox = Helper.transformBox(modelBox, transformingPortal::transformPoint);
             boolean intersects = PortalManipulation.isOtherSideBoxInside(transformedBoundingBox, renderingPortal);
             
             if (!intersects) {
@@ -323,20 +339,16 @@ public class CrossPortalEntityRenderer {
                 return;
             }
             
-            if (client.options.getCameraType().isFirstPerson()) {
-                //avoid rendering player too near and block view
-                double dis = newEyePos.distanceTo(cameraPos);
-                double valve = 0.5 + entityLastTickPos.distanceTo(entityPos);
-                if (transformingPortal.getScaling() > 1) {
-                    valve *= transformingPortal.getScaling();
-                }
-                if (dis < valve) {
-                    return;
-                }
-                
-                AABB transformedBoundingBox =
-                    Helper.transformBox(RenderStates.originalPlayerBoundingBox, transformingPortal::transformPoint);
-                if (transformedBoundingBox.contains(CHelper.getCurrentCameraPos())) {
+            if (client.options.getCameraType().isFirstPerson()
+                && !PortalRendering.isRenderingOddNumberOfMirrors()) {
+                Vec3 activeCam = CHelper.getCurrentCameraPos();
+                double scale = Math.max(1.0, transformingPortal.getScaling());
+                AABB playerBox = RenderStates.originalPlayerBoundingBox != null
+                    ? RenderStates.originalPlayerBoundingBox
+                    : entity.getBoundingBox();
+                AABB mappedBox = Helper.transformBox(playerBox, transformingPortal::transformPoint)
+                    .inflate(0.15 * scale);
+                if (newEyePos.distanceTo(activeCam) < 1.0 * scale || mappedBox.contains(activeCam)) {
                     return;
                 }
             }
@@ -479,8 +491,8 @@ public class CrossPortalEntityRenderer {
                 }
             }
             
-            return renderingPortal.isOnDestinationSide(
-                getRenderingCameraPos(entity), -0.01
+            return IplEntityPortalModels.isVisibleInPortalView(
+                entity, renderingPortal, getRenderingCameraPos(entity)
             );
         }
         return true;

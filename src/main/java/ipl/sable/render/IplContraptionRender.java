@@ -30,6 +30,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 import qouteall.imm_ptl.core.portal.Portal;
+import qouteall.imm_ptl.core.render.FrontClipping;
 import qouteall.imm_ptl.core.render.context_management.PortalRendering;
 import qouteall.q_misc_util.my_util.Plane;
 
@@ -281,19 +282,29 @@ public final class IplContraptionRender {
             return;
         }
         if (node < 0 || !split.nodes().get(node)) return;
-        Plane[] planes = planes(split, node, drawPose);
-        if (planes.length == 0) {
+        Plane[] allPlanes = planes(split, node, drawPose);
+        if (allPlanes.length == 0) {
             draw.run();
             return;
         }
+        boolean suppressPassClip = false;
+        List<Plane> active = new ArrayList<>(allPlanes.length);
+        for (Plane plane : allPlanes) {
+            if (FrontClipping.isPassOpening(plane)) {
+                suppressPassClip = true;
+            } else {
+                active.add(plane);
+            }
+        }
         // Planes apply when the buffer is flushed: flush before and after, outside the renderer.
         source.endBatch();
-        IplPieceClip.set(planes);
+        if (!active.isEmpty()) IplPieceClip.set(active.toArray(new Plane[0]));
         try {
-            draw.run();
+            if (suppressPassClip) FrontClipping.withoutPassClip(draw);
+            else draw.run();
             source.endBatch();
         } finally {
-            IplPieceClip.clear();
+            if (!active.isEmpty()) IplPieceClip.clear();
         }
     }
 }

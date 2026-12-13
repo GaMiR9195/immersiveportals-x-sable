@@ -15,7 +15,7 @@ use rapier3d::glamx::IVec3;
 use rapier3d::math::Vec3;
 use rapier3d::pipeline::PhysicsPipeline;
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
 pub type LevelColliderID = usize;
@@ -185,16 +185,50 @@ pub struct PhysicsScene {
     pub terrain_collider: Option<rapier3d::geometry::ColliderHandle>,
 }
 
+/// Block pairs of the manifolds built by the dispatcher, keyed by the index packed into the
+/// manifold's user data. Indices are never reused while a manifold may still carry them: a
+/// manifold Rapier keeps without rebuilding must not read the blocks of another pair.
 #[derive(Default)]
 pub struct SableManifoldInfoMap {
     pub list: DashMap<usize, SableManifoldInfo>,
-    pub counter: AtomicUsize,
+    counter: AtomicUsize,
+    epoch: AtomicU32,
 }
 
+/// Indices fit the 31 user-data bits above the hooks flag.
+const MANIFOLD_INDEX_MASK: usize = 0x7FFF_FFFF;
+/// Steps an entry survives without being built or read.
+const MANIFOLD_INFO_TTL: u32 = 64;
+
 impl SableManifoldInfoMap {
-    pub fn clear(&self) {
-        self.list.clear();
-        self.counter.store(0, Ordering::Relaxed);
+    /// Stores `info` under a fresh non-zero index and returns it.
+    pub fn insert(&self, mut info: SableManifoldInfo) -> usize {
+        let index = loop {
+            let i = self.counter.fetch_add(1, Ordering::Relaxed) & MANIFOLD_INDEX_MASK;
+            if i != 0 {
+                break i;
+            }
+        };
+        info.last_epoch = AtomicU32::new(self.epoch.load(Ordering::Relaxed));
+        self.list.insert(index, info);
+        index
+    }
+
+    /// The entry of `index`, kept alive for as long as it is read.
+    pub fn get(&self, index: usize) -> Option<dashmap::mapref::one::Ref<'_, usize, SableManifoldInfo>> {
+        let entry = self.list.get(&index)?;
+        entry.last_epoch.store(self.epoch.load(Ordering::Relaxed), Ordering::Relaxed);
+        Some(entry)
+    }
+
+    /// Start of a world step: drops entries no manifold built or read for a while.
+    pub fn advance_step(&self) {
+        let epoch = self.epoch.fetch_add(1, Ordering::Relaxed).wrapping_add(1);
+        if epoch % MANIFOLD_INFO_TTL == 0 {
+            self.list.retain(|_, m| {
+                epoch.wrapping_sub(m.last_epoch.load(Ordering::Relaxed)) <= MANIFOLD_INFO_TTL
+            });
+        }
     }
 }
 
@@ -203,5 +237,12 @@ pub struct SableManifoldInfo {
     pub pos_b: IVec3,
     pub col_a: usize,
     pub col_b: usize,
+    pub last_epoch: AtomicU32,
+}
+
+impl SableManifoldInfo {
+    pub fn new(pos_a: IVec3, pos_b: IVec3, col_a: usize, col_b: usize) -> Self {
+        Self { pos_a, pos_b, col_a, col_b, last_epoch: AtomicU32::new(0) }
+    }
 }
 

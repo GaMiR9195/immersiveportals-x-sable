@@ -42,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -713,7 +714,8 @@ public final class IplPieceTracker {
                     boolean consistent = onChildSide ? s1 < 0.0 : s1 >= 0.0;
                     if (consistent) {
                         if (touching && s1 > -(reach + 0.05)) out.cut = true;
-                        if (Math.abs(s1) <= reach + 0.05 && now.laterallyInside(cx, cy, cz, BRIDGE_SLACK)) out.bridging = true;
+                        double preArm = !onChildSide && child < 0 ? 0.25 : 0.05;
+                        if (Math.abs(s1) <= reach + preArm && now.laterallyInside(cx, cy, cz, BRIDGE_SLACK)) out.bridging = true;
                     }
                 }
             }
@@ -1087,6 +1089,35 @@ public final class IplPieceTracker {
             }
         }
         return new AABB(minX, minY, minZ, maxX, maxY, maxZ).inflate(PORTAL_QUERY_INFLATION + rotationalReach);
+    }
+
+    public static boolean hasTrackedBodies() {
+        return !BODIES.isEmpty();
+    }
+
+    /**
+     * Sub-levels near portals leading into {@code destLevel} whose session has not opened yet:
+     * pre-warming their destination terrain avoids uploading all physics chunk sections on entry.
+     */
+    public static void forEachApproachingInto(
+        ServerLevel destLevel, BiConsumer<ServerSubLevel, IplStraddlePoseMap.StraddleMapping> visitor
+    ) {
+        if (BODIES.isEmpty()) return;
+        for (Body body : BODIES.values()) {
+            ServerSubLevel ship = body.owner;
+            if (ship == null || ship.isRemoved() || body.watches.isEmpty()) continue;
+            for (Map.Entry<WatchKey, Watch> entry : body.watches.entrySet()) {
+                Portal portal = entry.getValue().portal;
+                if (portal == null || portal.isRemoved() || !portal.getDestDim().equals(destLevel.dimension())) continue;
+                int parentNode = entry.getKey().node();
+                if (body.childOf(parentNode, portal.getUUID()) > 0) continue;
+                IplStraddlePoseMap.StraddleMapping parentMap = parentNode == IplPieceMap.NATIVE ? null
+                    : IplAtlasStraddleSession.sessionMapping(body.keys[parentNode]);
+                if (parentNode != IplPieceMap.NATIVE && parentMap == null) continue;
+                IplStraddlePoseMap.StraddleMapping local = IplStraddlePoseMap.StraddleMapping.of(portal);
+                visitor.accept(ship, parentMap == null ? local : parentMap.then(local));
+            }
+        }
     }
 
     static List<Portal> portalsNear(ServerLevel level, AABB query) {

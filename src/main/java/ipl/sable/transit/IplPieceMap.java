@@ -381,7 +381,8 @@ public final class IplPieceMap {
         int piece = voxelLabel(edges, vx, vy, vz, label);
         double cx = vx + 0.5, cy = vy + 0.5, cz = vz + 0.5;
         for (Edge edge : edges) {
-            if (!edge.splits(label, piece, cx, cy, cz) || !edge.laterallyInside(x, y, z, 0.0)) continue;
+            if (!edge.splits(label, piece, cx, cy, cz)) continue;
+            if (piece == edge.parent && !edge.laterallyInside(x, y, z, 0.0)) continue;
             int target = edge.side(x, y, z) >= 0.0 ? edge.parent : edge.child;
             if (target != piece) return target;
         }

@@ -1,5 +1,6 @@
 package ipl.sable.render.route;
 
+import ipl.sable.SableBridge;
 import ipl.sable.client.IplStraddleRenderCache;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.resources.ResourceKey;
@@ -10,6 +11,7 @@ import org.jetbrains.annotations.Nullable;
 import qouteall.imm_ptl.core.ClientWorldLoader;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.portal.global_portals.GlobalPortalStorage;
+import qouteall.imm_ptl.core.render.context_management.RenderStates;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -77,8 +79,18 @@ public final class IplOpenings {
 		return null;
 	}
 
+	static long currentFrameId() {
+		return SableBridge.PRESENT ? SableFrameClock.id() : RenderStates.frameIndex;
+	}
+
+	private static final class SableFrameClock {
+		static long id() {
+			return IplStraddleRenderCache.frameId();
+		}
+	}
+
 	private static void sync() {
-		long current = IplStraddleRenderCache.frameId();
+		long current = currentFrameId();
 		if (current == frame) return;
 		frame = current;
 		BY_LEVEL.clear();

@@ -6150,10 +6150,10 @@
     "semantic_hash": "12c05b3bd4a3d2f74876b82004ec7e62"
   },
   "AGENTS.md": {
-    "mtime": 1797003244.9262486,
-    "seen": 1797005235.6358886,
-    "ast_hash": "985c2e1d3d6b1b9d10b6521b4361a295",
-    "semantic_hash": "985c2e1d3d6b1b9d10b6521b4361a295"
+    "mtime": 1797007271.282762,
+    "seen": 1797086622.524368,
+    "ast_hash": "360d02e62c91a0c9748528daff700ea9",
+    "semantic_hash": ""
   },
   "README.md": {
     "mtime": 1796942477.4864845,
@@ -6358,5 +6358,11 @@
     "seen": 1797005235.6358886,
     "ast_hash": "d939eb02e8f1c98e9fe648d558f1eee0",
     "semantic_hash": "d939eb02e8f1c98e9fe648d558f1eee0"
+  },
+  "tools/graphify_keep_names.py": {
+    "mtime": 1797007238.0841832,
+    "seen": 1797086622.524368,
+    "ast_hash": "1fe960c18634bf2d6aac4826569e0240",
+    "semantic_hash": ""
   }
 }

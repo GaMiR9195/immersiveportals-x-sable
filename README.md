@@ -1,25 +1,25 @@
 # v0.7.0 (WIP)
-Contraptions travel through portals with their ship, particles fly through portals, and cameras and
-portals get along.
+Contraptions travel through portals with their ship, 3D models and held weapons cross portals as soon
+as their geometry touches the opening, particles fly through portals, and cameras and portals get along.
 1) **Create contraptions through portals**: windmills, bearings, pistons and other contraptions on a ship
    are shown on both sides of a portal, cut cleanly at the opening, and collide only where they really
-   are. Every block of a contraption remembers which side it is on, like the ship's blocks: a part that
-   swings around the portal frame stays on its side, fast sails don't bump into invisible walls behind
-   the portal, and pulling a contraption back or leaving another dimension never makes a part vanish
-   or blink.
-   A contraption travels as part of its ship, into the same or another dimension, and keeps turning on
-   the other side without a pause. Other mods can plug their own moving structures into the same system.
-2) **Particles through portals**: smoke, sparks, splashes and modded particles fly through portals and
+   are — without brief bumps against blocks behind an entrance or exit portal. Rotating bearing heads,
+   shafts and contraption parts stay visible across straddled ships at any distance from the portal frame,
+   and contraptions keep turning smoothly when their ship moves into another dimension.
+2) **Models, long held items, and custom animations through portals**: entities, custom models and
+   animations (EMF / Fresh Animations, ETF, GeckoLib, PlayerAnimator), oversized block models, and long
+   held weapons (in third person or external portal/mirror views) appear on the other side the moment the
+   model itself reaches the portal — cut only through the portal opening, with no lag, no doubled
+   animation cost, and full Iris shader material/emissive support.
+3) **Particles through portals**: smoke, sparks, splashes and modded particles fly through portals and
    come out on the other side, also into another dimension. A particle in the middle of a portal is
    shown on both sides, cut exactly at the portal, from any angle, modded ones included.
-3) **Third person with camera mods**: shoulder cameras, zoom animations when switching the view and
-   custom camera distances now pass through portals smoothly, exactly where the camera really is.
-4) **Create contraptions on ships no longer disappear** at the end of a crossing, when their ship is
-   re-sent or arrives late, with or without a portal on screen. Windmills and other generators keep
-   running after their ship moves to another dimension, without snapping back to their start angle.
-5) **Model and camera mods**: Entity Model Features animation packs (Fresh Animations) and shoulder
-   camera mods (Punchy) show your whole player when you see yourself through a portal; contraptions
-   no longer vanish at some camera angles or when seen through a portal into their dimension.
+4) **Third person and camera mods**: shoulder cameras (Punchy and others), zoom animations when switching
+   views, and custom camera distances pass through portals smoothly, without hiding or fading your player
+   in portal views.
+5) **Contraption stability**: contraptions on ships no longer disappear at crossing flips, late ship
+   packets, or grazing camera angles, and windmills and other kinetic sources keep their speed across
+   dimension moves without snapping back to their assembly angle.
 
 Contraptions through portals need the IPSable natives of this version (ABI 10).
 The full list of changes is in `changelog.md`; the deep dive is `README060NEW.md`.

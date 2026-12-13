@@ -19,7 +19,6 @@ use crate::scene::{
 use crate::{ActiveLevelColliderInfo, PhysicsState};
 use marten::level::VoxelPhysicsState::{Edge, Face, Interior};
 use marten::level::{NEEDS_HOOKS_USER_DATA, VoxelPhysicsState};
-use std::sync::atomic::Ordering;
 use std::sync::{Arc, RwLock};
 
 /// The distance we scale collision points local to the box collider for before we check interior collisions
@@ -400,30 +399,12 @@ impl SableDispatcher {
                         }
 
                         if !manifolds[manifold_index].points.is_empty() {
-                            let index = self
-                                .manifold_info_map
-                                .counter
-                                .fetch_add(1, Ordering::Relaxed);
-
                             let block_pos = IVec3::new(x, y, z);
-                            self.manifold_info_map.list.insert(
-                                index,
-                                if swap {
-                                    SableManifoldInfo {
-                                        pos_a: IVec3::ZERO,
-                                        pos_b: block_pos,
-                                        col_a: 0,
-                                        col_b: block_id as usize,
-                                    }
-                                } else {
-                                    SableManifoldInfo {
-                                        pos_a: block_pos,
-                                        pos_b: IVec3::ZERO,
-                                        col_a: block_id as usize,
-                                        col_b: 0,
-                                    }
-                                },
-                            );
+                            let index = self.manifold_info_map.insert(if swap {
+                                SableManifoldInfo::new(IVec3::ZERO, block_pos, 0, block_id as usize)
+                            } else {
+                                SableManifoldInfo::new(block_pos, IVec3::ZERO, block_id as usize, 0)
+                            });
 
                             manifolds[manifold_index].data.user_data =
                                 voxel_collider_data.get_user_data() | ((index << 1) as u32);
@@ -539,12 +520,25 @@ impl SableDispatcher {
         // collider in source terrain) would otherwise yield one cuboid manifold per voxel
         // pair, only to be neutralized in the contact hook while the solver still pays
         // for it. Skip those pairs before any manifold exists.
-        let pieces_1 = collider_info_1.and_then(|i| i.pieces.as_deref());
-        let pieces_2 = collider_info_2.pieces.as_deref();
+        let voxel_may_be = |info: Option<&ActiveLevelColliderInfo>, piece: u8, pos: IVec3| -> bool {
+            let Some(info) = info else {
+                return true;
+            };
+            if let Some(mount_id) = info.mount {
+                let Some(body) = sable_data.level_colliders.get(&mount_id) else {
+                    return piece == 0;
+                };
+                return match body.pieces.as_deref() {
+                    Some(p) => p.mounted_may_be(info, body.center_of_mass, piece, pos),
+                    None => piece == 0,
+                };
+            }
+            info.pieces.as_deref().is_none_or(|p| p.voxel_may_be(piece, pos))
+        };
 
         for (static_pos, dynamic_pos) in pairs.iter() {
-            if pieces_2.is_some_and(|p| !p.voxel_may_be(g2.piece, *dynamic_pos))
-                || pieces_1.is_some_and(|p| !p.voxel_may_be(g1.piece, *static_pos))
+            if !voxel_may_be(Some(collider_info_2), g2.piece, *dynamic_pos)
+                || !voxel_may_be(collider_info_1, g1.piece, *static_pos)
             {
                 continue;
             }
@@ -690,29 +684,23 @@ impl SableDispatcher {
                         center_of_mass_2,
                         &mut new_manifold,
                     ) {
-                        let index = self
-                            .manifold_info_map
-                            .counter
-                            .fetch_add(1, Ordering::Relaxed);
-
-                        self.manifold_info_map.list.insert(
-                            index,
-                            if swap {
-                                SableManifoldInfo {
-                                    pos_a: IVec3::new(other_bx, other_by, other_bz),
-                                    pos_b: IVec3::new(static_x, static_y, static_z),
-                                    col_a: other_block_id as usize,
-                                    col_b: block_id as usize,
-                                }
-                            } else {
-                                SableManifoldInfo {
-                                    pos_a: IVec3::new(static_x, static_y, static_z),
-                                    pos_b: IVec3::new(other_bx, other_by, other_bz),
-                                    col_a: block_id as usize,
-                                    col_b: other_block_id as usize,
-                                }
-                            },
-                        );
+                        let static_block = IVec3::new(static_x, static_y, static_z);
+                        let other_block = IVec3::new(other_bx, other_by, other_bz);
+                        let index = self.manifold_info_map.insert(if swap {
+                            SableManifoldInfo::new(
+                                other_block,
+                                static_block,
+                                other_block_id as usize,
+                                block_id as usize,
+                            )
+                        } else {
+                            SableManifoldInfo::new(
+                                static_block,
+                                other_block,
+                                block_id as usize,
+                                other_block_id as usize,
+                            )
+                        });
 
                         new_manifold.data.user_data = voxel_collider_data.get_user_data()
                             | other_voxel_collider_data.get_user_data()

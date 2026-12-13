@@ -183,11 +183,13 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_set
             }
         }
 
-        info.center_of_mass = Some(DVec3::new(
+        let new_com = DVec3::new(
             center_of_mass_arr[0],
             center_of_mass_arr[1],
             center_of_mass_arr[2],
-        ));
+        );
+        let com_changed = info.center_of_mass != Some(new_com);
+        info.center_of_mass = Some(new_com);
 
         info.fake_velocities = Some(RigidBodyVelocity::new(
             Vec3::new(
@@ -201,6 +203,9 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_set
                 velocities_arr[5] as Real,
             ),
         ));
+        if com_changed {
+            crate::collider::update_collider_aabb(&mut sim_data, info);
+        }
     })
 }
 

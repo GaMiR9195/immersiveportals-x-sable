@@ -75,6 +75,10 @@ public final class IplPortalModels {
 	 * frame, which puts every part on the holder's side of the portal for that frame.
 	 */
 	private static final double RELEASE_MARGIN = 2.0;
+	/** Distance within which unmeasured block entities are probed once for oversized custom models. */
+	private static final double PROBE_REACH = 16.0;
+	private static final double REPROBE_NEAR_REACH = 6.0;
+	private static final long REPROBE_INTERVAL_TICKS = 15L;
 	/** Frames a model whose renderer failed to record is drawn as it is before routing is retried. */
 	private static final long RETRY_FRAMES = 600L;
 
@@ -237,27 +241,81 @@ public final class IplPortalModels {
 		IplRouteMemory memory = MEMORY.get(be);
 		boolean known = memory != null && memory.level == anchor.level();
 		if (known && memory.holding) return Reach.ROUTED;
-		IplModelAnchor.ModelBounds bounds = anchor.modelBounds(be);
+
+		Vector3d p = anchor.point();
+		AABB pointBox = new AABB(p.x, p.y, p.z, p.x, p.y, p.z);
+		int stateSig = System.identityHashCode(be.getBlockState());
+		long gameTime = anchor.level().getGameTime();
+		boolean needsProbe = !known || !memory.measured || memory.measuredSignature != stateSig
+			|| (gameTime - memory.measuredTick >= REPROBE_INTERVAL_TICKS && anyRectNear(anchor, pointBox, REPROBE_NEAR_REACH));
+		if (needsProbe && anyRectNear(anchor, pointBox, PROBE_REACH)) {
+			memory = probeGeometry(be, anchor, stateSig, gameTime);
+			known = memory != null && memory.level == anchor.level();
+		}
+
+		double learnedRadius = known && memory.measured ? memory.localRadius : 0.0;
+		IplModelAnchor.ModelBounds bounds = anchor.modelBounds(be, learnedRadius);
 		// What it really drew last frame (route space of the same level): release hysteresis.
 		AABB drawn = known ? memory.geometry : null;
 		double release = RELEASE_MARGIN + (bounds == null ? 0.0 : bounds.lead());
-		Vector3d p = anchor.point();
+		boolean flywheelActive = Flywheel.LOADED && IplFlywheelFallback.flywheelDraws(be);
 		Reach reach = Reach.NONE;
 		for (IplRouteFrame f = anchor.frame(); f != null; f = f.parent) {
 			for (IplOpening opening : IplOpenings.of(f.level)) {
 				IplRouteRect rect = f.rectOf(opening);
-				if (drawn != null && rect.near(drawn, release)) return Reach.ROUTED;
+				if (drawn != null && rect.near(drawn, release)) {
+					return flywheelActive ? Reach.NEAR : Reach.ROUTED;
+				}
 				if (bounds == null) {
-					if (rect.near(new AABB(p.x, p.y, p.z, p.x, p.y, p.z), UNBOUNDED_REACH)) return Reach.ROUTED;
+					if (rect.near(pointBox, UNBOUNDED_REACH)) return flywheelActive ? Reach.NEAR : Reach.ROUTED;
 					continue;
 				}
 				for (AABB box : bounds.boxes()) {
-					if (rect.near(box, ROUTE_MARGIN + bounds.lead())) return Reach.ROUTED;
+					if (rect.near(box, ROUTE_MARGIN + bounds.lead())) {
+						if (flywheelActive && learnedRadius > 0.75) return Reach.NEAR;
+						return Reach.ROUTED;
+					}
 					if (rect.near(box, FLYWHEEL_LEAD + 2.0 * bounds.lead())) reach = Reach.NEAR;
 				}
 			}
 		}
 		return reach;
+	}
+
+	private static boolean anyRectNear(IplModelAnchor anchor, AABB box, double margin) {
+		for (IplRouteFrame f = anchor.frame(); f != null; f = f.parent) {
+			for (IplOpening opening : IplOpenings.of(f.level)) {
+				if (f.rectOf(opening).near(box, margin)) return true;
+			}
+		}
+		return false;
+	}
+
+	@Nullable
+	private static IplRouteMemory probeGeometry(BlockEntity be, IplModelAnchor anchor, int stateSig, long gameTime) {
+		IplRouteMemory memory = MEMORY.computeIfAbsent(be, ignored -> new IplRouteMemory());
+		if (memory.level != anchor.level()) {
+			memory.reset();
+			memory.level = anchor.level();
+		}
+		boolean flywheelActive = Flywheel.LOADED && IplFlywheelFallback.flywheelDraws(be);
+		float partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+		IplModelRecorder recorder = IplModelCapture.record(be, anchor, partialTick, true, memory.recorder);
+		if (recorder == null) {
+			UNROUTABLE.put(be, frame + RETRY_FRAMES);
+			MEMORY.remove(be);
+			return null;
+		}
+		Vector3d p = anchor.point();
+		memory.measured = true;
+		memory.measuredSignature = stateSig;
+		memory.measuredTick = gameTime;
+		memory.geometry = recorder.bounds();
+		memory.localRadius = recorder.localRadius(p.x, p.y, p.z);
+		if (!flywheelActive) {
+			memory.frame = frame;
+		}
+		return memory;
 	}
 
 	// ------------------------------------------------------------------ models
@@ -289,9 +347,14 @@ public final class IplPortalModels {
 		}
 		long start = IplPortalModelDiagnostics.start();
 		IplRouteMemory memory = MEMORY.computeIfAbsent(be, ignored -> new IplRouteMemory());
-		memory.frame = frame;
-		IplModelRecorder recorder = IplModelCapture.record(be, anchor, partialTick, drawFlywheelParts, memory.recorder);
-		IplPortalModelDiagnostics.recorded(start);
+		IplModelRecorder recorder;
+		if (memory.frame == frame && memory.level == anchor.level()) {
+			recorder = memory.recorder;
+		} else {
+			memory.frame = frame;
+			recorder = IplModelCapture.record(be, anchor, partialTick, drawFlywheelParts, memory.recorder);
+			IplPortalModelDiagnostics.recorded(start);
+		}
 		if (recorder == null) {
 			// Its draw is claimed already: draw it as it is this frame rather than not at all.
 			UNROUTABLE.put(be, frame + RETRY_FRAMES);

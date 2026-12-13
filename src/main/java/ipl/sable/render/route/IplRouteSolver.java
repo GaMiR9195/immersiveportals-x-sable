@@ -1,5 +1,6 @@
 package ipl.sable.render.route;
 
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3d;
@@ -125,7 +126,7 @@ final class IplRouteSolver {
 	// ------------------------------------------------------------------ solve
 
 	private final List<IplModelRecorder.Recording> recs;
-	private final IplModelAnchor anchor;
+	private final Vector3d anchorPoint;
 	private final IplRouteFrame anchorFrame;
 	private final IplRouteMemory mem;
 	private final double ox, oy, oz;
@@ -138,11 +139,11 @@ final class IplRouteSolver {
 	private Boundary[] lastBounds = NO_BOUNDARIES;
 	private int parts;
 
-	private IplRouteSolver(IplModelRecorder rec, IplModelAnchor anchor, IplRouteMemory mem, AABB search,
-						   List<IplRouteOpening> openings) {
+	private IplRouteSolver(IplModelRecorder rec, Vector3d anchorPoint, IplRouteFrame anchorFrame, IplRouteMemory mem,
+						   AABB search, List<IplRouteOpening> openings) {
 		this.recs = rec.recordings();
-		this.anchor = anchor;
-		this.anchorFrame = anchor.frame();
+		this.anchorPoint = anchorPoint;
+		this.anchorFrame = anchorFrame;
 		this.mem = mem;
 		this.ox = rec.ox;
 		this.oy = rec.oy;
@@ -151,14 +152,20 @@ final class IplRouteSolver {
 		this.openings = openings;
 	}
 
-	/** Routes one recorded model; {@code box} is its geometry in route space. */
+	/** Routes one recorded block-entity model; {@code box} is its geometry in route space. */
 	static Result solve(IplModelRecorder rec, IplModelAnchor anchor, IplRouteMemory mem, AABB box) {
-		if (mem.level != anchor.level()) {
+		return solve(rec, anchor.level(), anchor.point(), anchor.frame(), mem, box);
+	}
+
+	/** Routes one recorded model tethered at {@code anchorPoint} in {@code anchorFrame}. */
+	static Result solve(IplModelRecorder rec, Level anchorLevel, Vector3d anchorPoint, IplRouteFrame anchorFrame,
+						IplRouteMemory mem, AABB box) {
+		if (mem.level != anchorLevel) {
 			mem.reset();
-			mem.level = anchor.level();
+			mem.level = anchorLevel;
 		}
-		List<IplRouteOpening> openings = openingsNear(List.of(anchor.frame()), box);
-		return new IplRouteSolver(rec, anchor, mem, box, openings).run();
+		List<IplRouteOpening> openings = openingsNear(List.of(anchorFrame), box);
+		return new IplRouteSolver(rec, anchorPoint, anchorFrame, mem, box, openings).run();
 	}
 
 	/**
@@ -292,7 +299,7 @@ final class IplRouteSolver {
 	private boolean leavesHome(double[] c, int n) {
 		Boundary[] home = boundaries(anchorFrame);
 		if (home.length == 0) return false;
-		Vector3d a = anchor.point();
+		Vector3d a = anchorPoint;
 		for (Boundary b : home) {
 			if (b.away(a.x, a.y, a.z)) return true;
 			for (int i = 0; i < n; i++) if (b.away(c[i * 3], c[i * 3 + 1], c[i * 3 + 2])) return true;
@@ -309,7 +316,7 @@ final class IplRouteSolver {
 		if (queue.length < n) queue = new int[Math.max(n, queue.length * 2)];
 		IplRouteFrame[] fr = walked;
 		int[] q = queue;
-		Vector3d a = anchor.point();
+		Vector3d a = anchorPoint;
 		int root = 0;
 		double best = Double.POSITIVE_INFINITY;
 		for (int i = 0; i < n; i++) {

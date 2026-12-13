@@ -68,10 +68,22 @@ record IplModelAnchor(ClientLevel level, @Nullable ClientSubLevel owner, Matrix4
 	 */
 	@Nullable
 	ModelBounds modelBounds(BlockEntity be) {
+		return modelBounds(be, 0.0);
+	}
+
+	@Nullable
+	ModelBounds modelBounds(BlockEntity be, double learnedRadius) {
 		BlockEntityRenderer<BlockEntity> renderer = Minecraft.getInstance().getBlockEntityRenderDispatcher().getRenderer(be);
 		AABB local = renderer == null ? null : renderer.getRenderBoundingBox(be);
 		if (local == null) local = new AABB(pos);
 		if (!Double.isFinite(local.minX + local.minY + local.minZ + local.maxX + local.maxY + local.maxZ)) return null;
+		if (learnedRadius > 0.0) {
+			double cx = pos.getX() + 0.5, cy = pos.getY() + 0.5, cz = pos.getZ() + 0.5;
+			local = local.minmax(new AABB(
+				cx - learnedRadius, cy - learnedRadius, cz - learnedRadius,
+				cx + learnedRadius, cy + learnedRadius, cz + learnedRadius
+			));
+		}
 		if (owner == null) return new ModelBounds(List.of(local), 0.0);
 		Poses poses = poses(owner);
 		AABB last = IplPortalModel.transform(local, poses.last);

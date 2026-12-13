@@ -47,6 +47,8 @@ public final class IplFusedStep {
 
     /** The {@code physicsTick} executing now may step the fused world (the last pipeline of a substep). */
     private static boolean stepArmed;
+    /** Participants of the fused tick running now, sampled right before each armed step. */
+    private static List<Participant> stepParticipants = List.of();
     private static int fusedTick = Integer.MIN_VALUE;
     private static boolean loggedPauseSkew;
     private static boolean loggedSubstepSkew;
@@ -66,6 +68,21 @@ public final class IplFusedStep {
     /** Whether the {@code physicsTick} executing now may step its native world. */
     public static boolean mayStepWorld() {
         return stepArmed || !isFused();
+    }
+
+    /**
+     * Right before the armed native step: every chart has placed its kinematic contraptions for
+     * this substep, so apertures and labels are sampled for exactly the poses Rapier steps.
+     */
+    public static void beforeArmedStep() {
+        if (!stepArmed || stepParticipants.isEmpty()) return;
+        // The world is not stepping yet: wake-ups and mass updates of new sessions apply now.
+        SubLevelPhysicsSystem.IN_PHYSICS_STEP = false;
+        try {
+            sampleTransit(stepParticipants, stepParticipants.get(0).level().getServer());
+        } finally {
+            SubLevelPhysicsSystem.IN_PHYSICS_STEP = true;
+        }
     }
 
     /** {@code system}'s bodies were already stepped in the current server tick. */
@@ -122,38 +139,43 @@ public final class IplFusedStep {
             p.system().getPipeline().prePhysicsTicks();
         }
 
-        sampleTransit(participants, server);
-        for (int substep = 0; substep < substeps; substep++) {
-            for (Participant p : participants) {
-                // Stock order: currentSubstep is set before the pre-phases
-                // (getPartialPhysicsTick feeds updateMergedMassData).
-                ((PhysicsSystemAccessor) p.system()).ipl$setCurrentSubstep(substep);
-                runGuarded(p, () -> preSubstepPhases(p, dt));
-            }
-
-            SubLevelPhysicsSystem.IN_PHYSICS_STEP = true;
-            try {
-                for (int i = 0; i < participants.size(); i++) {
-                    Participant p = participants.get(i);
-                    boolean last = i == participants.size() - 1;
-                    runGuarded(p, () -> {
-                        stepArmed = last;
-                        try {
-                            p.system().getPipeline().physicsTick(dt);
-                        } finally {
-                            stepArmed = false;
-                        }
-                    });
+        stepParticipants = participants;
+        try {
+            for (int substep = 0; substep < substeps; substep++) {
+                for (Participant p : participants) {
+                    // Stock order: currentSubstep is set before the pre-phases
+                    // (getPartialPhysicsTick feeds updateMergedMassData).
+                    ((PhysicsSystemAccessor) p.system()).ipl$setCurrentSubstep(substep);
+                    runGuarded(p, () -> preSubstepPhases(p, dt));
                 }
-            } finally {
-                SubLevelPhysicsSystem.IN_PHYSICS_STEP = false;
-            }
 
-            for (Participant p : participants) {
-                runGuarded(p, () -> postSubstepPhases(p, dt));
+                SubLevelPhysicsSystem.IN_PHYSICS_STEP = true;
+                try {
+                    for (int i = 0; i < participants.size(); i++) {
+                        Participant p = participants.get(i);
+                        boolean last = i == participants.size() - 1;
+                        runGuarded(p, () -> {
+                            stepArmed = last;
+                            try {
+                                p.system().getPipeline().physicsTick(dt);
+                            } finally {
+                                stepArmed = false;
+                            }
+                        });
+                    }
+                } finally {
+                    SubLevelPhysicsSystem.IN_PHYSICS_STEP = false;
+                }
+
+                for (Participant p : participants) {
+                    runGuarded(p, () -> postSubstepPhases(p, dt));
+                }
             }
-            sampleTransit(participants, server);
+        } finally {
+            stepParticipants = List.of();
         }
+        // The end of the tick is a solver boundary too: flips and settlement read it.
+        sampleTransit(participants, server);
 
         for (Participant p : participants) {
             ((PhysicsSystemAccessor) p.system()).ipl$setCurrentSubstep(substeps);
@@ -164,7 +186,10 @@ public final class IplFusedStep {
         IplShipPortalAnchor.tickAll(server);
     }
 
-    /** Apertures/labels are sampled at solver boundaries, not a tick later. */
+    /**
+     * Apertures/labels are sampled at solver boundaries, not a tick later: before each armed step
+     * (after every chart pushed its contraption poses) and once at the end of the tick.
+     */
     private static void sampleTransit(List<Participant> participants, MinecraftServer server) {
         IplShipPortalAnchor.tickAll(server);
         for (Participant p : participants) {

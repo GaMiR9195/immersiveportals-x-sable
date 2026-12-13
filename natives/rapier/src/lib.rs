@@ -583,7 +583,7 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_ste
             // Atlas: one armed step for all charts -> refresh every chart's joints.
             joints::tick_all(scene);
 
-            scene.manifold_info_map.clear();
+            scene.manifold_info_map.advance_step();
 
             // Atlas: the world steps with the world gravity (assert-uniform, v3 §5).
             let gravity = scene.world.world_gravity;

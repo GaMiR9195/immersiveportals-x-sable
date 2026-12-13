@@ -8,6 +8,7 @@ import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4d;
 import org.joml.Vector3dc;
+import qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -86,6 +87,21 @@ final class IplModelRecorder implements MultiBufferSource {
 		return minX > maxX ? null : new AABB(ox + minX, oy + minY, oz + minZ, ox + maxX, oy + maxY, oz + maxZ);
 	}
 
+	/** Maximum Euclidean distance of any recorded vertex from route-space point {@code (ax, ay, az)}. */
+	double localRadius(double ax, double ay, double az) {
+		double dx0 = ox - ax, dy0 = oy - ay, dz0 = oz - az;
+		double maxSq = 0.0;
+		for (Recording r : order) {
+			float[] p = r.pos;
+			for (int i = 0, n = r.count * 3; i < n; i += 3) {
+				double dx = dx0 + p[i], dy = dy0 + p[i + 1], dz = dz0 + p[i + 2];
+				double d2 = dx * dx + dy * dy + dz * dz;
+				if (d2 > maxSq) maxSq = d2;
+			}
+		}
+		return Math.sqrt(maxSq);
+	}
+
 	// ------------------------------------------------------------------ placement
 
 	/**
@@ -133,8 +149,10 @@ final class IplModelRecorder implements MultiBufferSource {
 		int[] uv2 = new int[16];
 		float[] normal = new float[48];
 		byte[] flags = new byte[16];
+		long[] material = new long[16];
 		boolean active;
 		private int current = -1;
+		private long lastAppliedMaterial = Long.MIN_VALUE;
 
 		/** Routing of this frame: per primitive its frame index, or {@link IplRouteSolver#CUT}. */
 		int[] primFrame = new int[0];
@@ -185,6 +203,7 @@ final class IplModelRecorder implements MultiBufferSource {
 				uv2 = Arrays.copyOf(uv2, n);
 				normal = Arrays.copyOf(normal, n * 3);
 				flags = Arrays.copyOf(flags, n);
+				material = Arrays.copyOf(material, n);
 			}
 			size = i + 1;
 			return i;
@@ -200,6 +219,7 @@ final class IplModelRecorder implements MultiBufferSource {
 			pos[o3 + 2] = (float) (pos[p3 + 2] + (pos[q3 + 2] - pos[p3 + 2]) * t);
 			byte f = flags[p];
 			flags[o] = f;
+			material[o] = material[p];
 			if ((f & COLOR) != 0) color[o] = mixColor(color[p], color[q], t);
 			if ((f & UV) != 0) {
 				uv[o * 2] = uv[p * 2] + (uv[q * 2] - uv[p * 2]) * ft;
@@ -231,8 +251,17 @@ final class IplModelRecorder implements MultiBufferSource {
 
 		// -------------------------------------------------------------- replay
 
+		void resetAppliedMaterial() {
+			lastAppliedMaterial = Long.MIN_VALUE;
+		}
+
 		/** Writes vertex {@code i} placed by {@code pl}. */
 		void write(VertexConsumer out, int i, Placement pl) {
+			long mat = material[i];
+			if (mat != lastAppliedMaterial) {
+				lastAppliedMaterial = mat;
+				if (mat != 0L) IrisInterface.invoker.applyMaterialState(mat);
+			}
 			int i3 = i * 3;
 			float x = pos[i3], y = pos[i3 + 1], z = pos[i3 + 2];
 			float px, py, pz;
@@ -320,6 +349,7 @@ final class IplModelRecorder implements MultiBufferSource {
 			pos[i3 + 1] = y;
 			pos[i3 + 2] = z;
 			flags[i] = 0;
+			material[i] = IrisInterface.invoker.captureMaterialState();
 			current = i;
 			return this;
 		}
@@ -342,6 +372,7 @@ final class IplModelRecorder implements MultiBufferSource {
 			normal[i3 + 1] = ny;
 			normal[i3 + 2] = nz;
 			flags[i] = ALL;
+			material[i] = IrisInterface.invoker.captureMaterialState();
 			current = i;
 		}
 

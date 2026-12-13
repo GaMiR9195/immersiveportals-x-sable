@@ -162,6 +162,96 @@ fn neutralize_contact(c: &mut SolverContact) {
     c.warmstart_twist_impulse = 0.0;
 }
 
+/// Drops every contact of the manifold when `is_image`: an image collider whose piece data is
+/// missing owns no material yet, and must not collide as a whole copy of the body.
+fn neutralize_image(context: &mut ContactModificationContext, is_image: bool) {
+    if is_image {
+        context.solver_contacts.iter_mut().for_each(neutralize_contact);
+    }
+}
+
+fn other_of(
+    context: &ContactModificationContext,
+    handle: rapier3d::geometry::ColliderHandle,
+) -> rapier3d::geometry::ColliderHandle {
+    if handle == context.collider1 {
+        context.collider2
+    } else {
+        context.collider1
+    }
+}
+
+/// Whether the static block `terrain` cannot touch the part of a block of `piece` (split by
+/// `e`) that collider piece `own` holds. The child holds only the far side of the plane, so a
+/// block wholly on the entry side (the wall behind an exit) is out of its reach. The parent
+/// holds the entry side, and of its own material also what sticks past the plane beside the
+/// rectangle, so only a block wholly past the plane inside the rectangle is out of its reach.
+/// Deep penetration can push the body's own witness across the plane; the terrain block cannot.
+fn static_block_unreachable(
+    e: &crate::ipl_ext::IplPieceEdge,
+    own: u8,
+    piece: u8,
+    terrain: (Pose, rapier3d::glamx::IVec3),
+    to_plot: &impl Fn(Vec3) -> DVec3,
+    in_parent: &impl Fn(u8, DVec3) -> Option<DVec3>,
+) -> bool {
+    const EPS: f64 = 1.0e-4;
+    if own != e.parent && own != e.child {
+        return false;
+    }
+    let (pose, voxel) = terrain;
+    let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+    let mut inside = true;
+    for i in 0..8 {
+        let corner = voxel.as_vec3() + Vec3::new((i & 1) as Real, ((i >> 1) & 1) as Real, ((i >> 2) & 1) as Real);
+        let Some(p) = in_parent(e.parent, to_plot(pose.transform_point(corner))) else {
+            return false;
+        };
+        let rel = p - e.origin;
+        let s = rel.dot(e.normal);
+        lo = lo.min(s);
+        hi = hi.max(s);
+        inside &= rel.dot(e.axis_w).abs() <= e.half_w + EPS
+            && rel.dot(e.axis_h).abs() <= e.half_h + EPS;
+    }
+    if own == e.child {
+        lo >= -EPS
+    } else {
+        hi <= EPS && (piece == e.child || inside)
+    }
+}
+
+/// Whether the other collider's contact witness `other_world` lies behind the portal plane
+/// bounding `own`'s half-space of `e`. Covers sub-voxel collision boxes (slabs, stairs, frames
+/// straddling the portal block column) and non-static colliders where `static_block_unreachable`
+/// cannot reject the whole 1x1x1 voxel.
+fn other_witness_unreachable(
+    e: &crate::ipl_ext::IplPieceEdge,
+    own: u8,
+    piece: u8,
+    other_world: Vec3,
+    to_plot: &impl Fn(Vec3) -> DVec3,
+    in_parent: &impl Fn(u8, DVec3) -> Option<DVec3>,
+) -> bool {
+    const EPS: f64 = 1.0e-3;
+    if own != e.parent && own != e.child {
+        return false;
+    }
+    let Some(p) = in_parent(e.parent, to_plot(other_world)) else {
+        return false;
+    };
+    let rel = p - e.origin;
+    let s = rel.dot(e.normal);
+    if own == e.child {
+        s > EPS
+    } else {
+        s < -EPS
+            && (piece == e.child
+                || (rel.dot(e.axis_w).abs() <= e.half_w + EPS
+                    && rel.dot(e.axis_h).abs() <= e.half_h + EPS))
+    }
+}
+
 impl SablePhysicsHooks {
     /// Piece clipping (ABI 3, see `ipl_ext`): a contact of a straddling body survives only
     /// on the collider of the piece its point belongs to. The point is taken a hair inside
@@ -190,44 +280,60 @@ impl SablePhysicsHooks {
                 self.ipl_clip_mounted(context, handle, inward, normal, &sable_data, info, body_id);
                 continue;
             }
+            let is_image = handle != info.collider;
             let (Some(pieces), Some(com)) = (info.pieces.as_deref(), info.center_of_mass) else {
+                neutralize_image(context, is_image);
                 continue;
             };
-            let own = if handle == info.collider {
-                0u8
-            } else {
+            let own = if is_image {
                 match pieces.image_nodes.get(&handle) {
                     Some(node) => *node,
-                    None => continue,
+                    None => {
+                        neutralize_image(context, true);
+                        continue;
+                    }
                 }
+            } else {
+                0u8
             };
             let pose = *collider.position();
-            let pose_of = |node: u8| -> Option<Pose> {
+            let colliders = context.colliders;
+            let in_parent = |node: u8, point: DVec3| -> Option<DVec3> {
+                let local_point = (point - com).as_vec3();
+                if node == own {
+                    return Some(pose.transform_point(local_point).as_dvec3());
+                }
                 let h = if node == 0 {
                     info.collider
                 } else {
                     *pieces.image_nodes.iter().find(|(_, n)| **n == node)?.0
                 };
-                context.colliders.get(h).map(|c| *c.position())
+                colliders.get(h).map(|c| c.position().transform_point(local_point).as_dvec3())
             };
-            // NEUTRALIZE in place — do NOT retain()/shrink the list. Partially removing
+            let to_plot = |world: Vec3| pose.inverse_transform_point(world).as_dvec3() + com;
+            let other_handle = other_of(context, handle);
+            let other_pose = colliders.get(other_handle).map(|c| *c.position());
+            let other = self.static_block(context, other_handle);
+            // NEUTRALIZE in place -- do NOT retain()/shrink the list. Partially removing
             // solver contacts is a state stock code never produces, and the fork's SIMD
             // constraint batcher lane-gathers contacts unchecked (every partially shrunk
             // manifold died with 0xc0000005 on solver worker threads). A far-separated
             // zero-friction contact, with cached impulses reset, cannot warm-start a ghost contact.
             let mut clipped = 0u64;
             let manifold_voxel = self.manifold_voxel(context, handle);
+            let first = handle == context.collider1;
+            let manifold = &*context.manifold;
             for c in context.solver_contacts.iter_mut() {
                 if crate::ipl_ext::ipl_contact_neutralized(c) {
                     continue;
                 }
-                let Some(witness) = context.manifold.points.get(c.contact_id[0] as usize) else {
+                let Some(witness) = manifold.points.get(c.contact_id[0] as usize) else {
                     continue;
                 };
-                let (local_point, subshape) = if handle == context.collider1 {
-                    (witness.local_p1, context.manifold.subshape_pos1)
+                let (local_point, subshape) = if first {
+                    (witness.local_p1, manifold.subshape_pos1)
                 } else {
-                    (witness.local_p2, context.manifold.subshape_pos2)
+                    (witness.local_p2, manifold.subshape_pos2)
                 };
                 // Manifold witnesses are subshape-local. Lift through the block shape
                 // BEFORE the collider pose. Midpoints lie in terrain under penetration,
@@ -235,18 +341,30 @@ impl SablePhysicsHooks {
                 let surface = subshape.map_or(local_point, |p| p * local_point);
                 let world =
                     pose.transform_point(surface) + normal.as_vec3() * (inward as f32 * 0.001);
-                let local = pose.inverse_transform_point(world);
-                let plot = local.as_dvec3() + com;
+                let plot = to_plot(world);
                 let voxel = manifold_voxel.unwrap_or_else(|| plot.floor().as_ivec3());
-                let piece = pieces.classify_voxel(plot, voxel, |node, point| {
-                    let local_point = (point - com).as_vec3();
-                    if node == own {
-                        Some(pose.transform_point(local_point).as_dvec3())
-                    } else {
-                        pose_of(node).map(|p| p.transform_point(local_point).as_dvec3())
-                    }
-                });
-                if piece != own {
+                let mut keep = pieces.classify_voxel(plot, voxel, in_parent) == own;
+                if keep && (other_pose.is_some() || other.is_some()) {
+                    let other_world = other_pose.map(|op| {
+                        let (ol, os) = if first {
+                            (witness.local_p2, manifold.subshape_pos2)
+                        } else {
+                            (witness.local_p1, manifold.subshape_pos1)
+                        };
+                        op.transform_point(os.map_or(ol, |p| p * ol))
+                            - normal.as_vec3() * (inward as f32 * 0.001)
+                    });
+                    let (label, piece) = pieces.voxel_piece(voxel, &in_parent);
+                    keep = !pieces.edges.iter().any(|e| {
+                        pieces.splits_voxel(e, label, piece, voxel, &in_parent)
+                            && (other_world.is_some_and(|ow| {
+                                other_witness_unreachable(e, own, piece, ow, &to_plot, &in_parent)
+                            }) || other.is_some_and(|block| {
+                                static_block_unreachable(e, own, piece, block, &to_plot, &in_parent)
+                            }))
+                    });
+                }
+                if !keep {
                     neutralize_contact(c);
                     clipped += 1;
                 }
@@ -269,8 +387,7 @@ impl SablePhysicsHooks {
         handle: rapier3d::geometry::ColliderHandle,
     ) -> Option<rapier3d::glamx::IVec3> {
         self.manifold_info_map
-            .list
-            .get(&((*context.user_data >> 1) as usize))
+            .get((*context.user_data >> 1) as usize)
             .and_then(|m| {
                 if handle == context.collider1 {
                     (m.col_a != 0).then_some(m.pos_a)
@@ -278,6 +395,20 @@ impl SablePhysicsHooks {
                     (m.col_b != 0).then_some(m.pos_b)
                 }
             })
+    }
+
+    /// Pose and block of the static terrain collider `handle` in this manifold, if it is one.
+    fn static_block(
+        &self,
+        context: &ContactModificationContext,
+        handle: rapier3d::geometry::ColliderHandle,
+    ) -> Option<(Pose, rapier3d::glamx::IVec3)> {
+        let collider = context.colliders.get(handle)?;
+        let shape = collider.shape().as_shape::<LevelCollider>()?;
+        if shape.id.is_some() || !shape.is_static {
+            return None;
+        }
+        Some((*collider.position(), self.manifold_voxel(context, handle)?))
     }
 
     /// Contacts of a kinematic contraption mounted on a straddling body: its native collider and
@@ -296,28 +427,32 @@ impl SablePhysicsHooks {
         info: &crate::ActiveLevelColliderInfo,
         body_id: LevelColliderID,
     ) {
+        let is_image = handle != info.collider;
         let Some(body) = sable_data.level_colliders.get(&body_id) else {
+            neutralize_image(context, is_image);
             return;
         };
-        // A body without pieces straddles nothing: nothing to clip.
+        // A body without pieces straddles nothing: only the native collider touches anything.
         let (Some(pieces), Some(com), Some(own_com)) =
             (body.pieces.as_deref(), body.center_of_mass, info.center_of_mass)
         else {
+            neutralize_image(context, is_image);
             return;
         };
-        let own = if handle == info.collider {
-            0u8
-        } else {
+        let own = if is_image {
             match info.image_links.get(&handle).and_then(|b| pieces.image_nodes.get(b)) {
                 Some(node) => *node,
-                None => return,
+                None => {
+                    neutralize_image(context, true);
+                    return;
+                }
             }
+        } else {
+            0u8
         };
         if info.contraption_labels.is_empty() && pieces.edges.is_empty() {
             // Everything native: only the native collider keeps contacts.
-            if own != 0 {
-                context.solver_contacts.iter_mut().for_each(neutralize_contact);
-            }
+            neutralize_image(context, own != 0);
             return;
         }
         let colliders = context.colliders;
@@ -333,6 +468,7 @@ impl SablePhysicsHooks {
             pose_of(node).map(|p| p.transform_point((point - com).as_vec3()).as_dvec3())
         };
         let (Some(frame), Some(pose)) = (pose_of(own), colliders.get(handle).map(|c| *c.position())) else {
+            neutralize_image(context, is_image);
             return;
         };
         let body_wrt = colliders
@@ -340,8 +476,12 @@ impl SablePhysicsHooks {
             .and_then(|c| c.position_wrt_parent())
             .copied()
             .unwrap_or(Pose::IDENTITY);
+        let to_plot = |world: Vec3| frame.inverse_transform_point(world).as_dvec3() + com;
         let first = handle == context.collider1;
         let voxel = self.manifold_voxel(context, handle);
+        let other_handle = other_of(context, handle);
+        let other_pose = colliders.get(other_handle).map(|c| *c.position());
+        let other = self.static_block(context, other_handle);
         let manifold = &*context.manifold;
         for c in context.solver_contacts.iter_mut() {
             if crate::ipl_ext::ipl_contact_neutralized(c) {
@@ -366,14 +506,34 @@ impl SablePhysicsHooks {
                 .copied()
                 .unwrap_or(0);
             let local_centre = (block.as_dvec3() + DVec3::splat(0.5) - own_com).as_vec3();
-            let centre_world = pose.transform_point(local_centre);
-            let centre = frame.inverse_transform_point(centre_world).as_dvec3() + com;
-            let plot = frame.inverse_transform_point(world).as_dvec3() + com;
+            let centre = to_plot(pose.transform_point(local_centre));
+            let plot = to_plot(world);
             // The block centre in the body's plot when the labels were made.
             let old = info.label_pose.map(|label_pose| {
                 body_wrt.inverse_transform_point(label_pose.transform_point(local_centre)).as_dvec3() + com
             });
-            if pieces.classify_mounted(label, old, centre, plot, &in_parent) != own {
+            let mut keep = pieces.classify_mounted(label, old, centre, plot, &in_parent) == own;
+            if keep && (other_pose.is_some() || other.is_some()) {
+                let other_world = other_pose.map(|op| {
+                    let (ol, os) = if first {
+                        (witness.local_p2, manifold.subshape_pos2)
+                    } else {
+                        (witness.local_p1, manifold.subshape_pos1)
+                    };
+                    op.transform_point(os.map_or(ol, |p| p * ol))
+                        - normal.as_vec3() * (inward as f32 * 0.001)
+                });
+                let piece = pieces.mounted_piece(label, old, centre, &in_parent);
+                keep = !pieces.edges.iter().any(|e| {
+                    pieces.splits_mounted(e, label, old, piece, centre, &in_parent)
+                        && (other_world.is_some_and(|ow| {
+                            other_witness_unreachable(e, own, piece, ow, &to_plot, &in_parent)
+                        }) || other.is_some_and(|terrain| {
+                            static_block_unreachable(e, own, piece, terrain, &to_plot, &in_parent)
+                        }))
+                });
+            }
+            if !keep {
                 neutralize_contact(c);
             }
         }
@@ -441,7 +601,7 @@ impl SablePhysicsHooks {
             (tangent_velo, center_of_mass, skip_contact_events)
         };
 
-        let Some(manifold_info) = self.manifold_info_map.list.get(&manifold_index) else {
+        let Some(manifold_info) = self.manifold_info_map.get(manifold_index) else {
             return (tangent_velo, false, 1.0, 0.0);
         };
 
@@ -610,12 +770,7 @@ mod portal_contact_tests {
         let map = Arc::new(SableManifoldInfoMap::default());
         map.list.insert(
             0,
-            SableManifoldInfo {
-                pos_a: IVec3::ZERO,
-                pos_b: IVec3::ZERO,
-                col_a: 1,
-                col_b: 1,
-            },
+            SableManifoldInfo::new(IVec3::ZERO, IVec3::ZERO, 1, 1),
         );
         let hooks = SablePhysicsHooks {
             sable_data: Arc::new(RwLock::new(data)),
@@ -666,6 +821,106 @@ mod portal_contact_tests {
                     if should_clip { 0.0 } else { 12.0 }
                 );
             }
+        }
+    }
+
+    #[test]
+    fn wall_behind_portal_is_unreachable_while_frame_beside_portal_stays_solid() {
+        use crate::ipl_ext::IplPieceEdge;
+        use rapier3d::glamx::IVec3;
+
+        let edge = IplPieceEdge {
+            parent: 0,
+            child: 1,
+            origin: DVec3::new(0.0, 65.5, 1.0),
+            normal: DVec3::X,
+            axis_w: DVec3::Z,
+            half_w: 1.0,
+            axis_h: DVec3::Y,
+            half_h: 1.5,
+            zone: 1.0,
+            slack: 0.0,
+            plot_origin: DVec3::new(0.0, 65.5, 1.0),
+            plot_normal: DVec3::X,
+            plot_axis_w: DVec3::Z,
+            plot_half_w: 1.0,
+            plot_axis_h: DVec3::Y,
+            plot_half_h: 1.5,
+        };
+        let to_plot = |w: Vec3| w.as_dvec3();
+        let in_parent = |_: u8, p: DVec3| Some(p);
+
+        // ###|-> : wall behind exit portal in child chart (x in [0, 1], s >= 0) cannot touch child piece.
+        assert!(static_block_unreachable(
+            &edge,
+            1,
+            1,
+            (Pose::IDENTITY, IVec3::new(0, 65, 0)),
+            &to_plot,
+            &in_parent
+        ));
+        // Floor in front of exit portal in child chart (x in [-1, 0], s <= 0) DOES touch child piece.
+        assert!(!static_block_unreachable(
+            &edge,
+            1,
+            1,
+            (Pose::IDENTITY, IVec3::new(-1, 64, 0)),
+            &to_plot,
+            &in_parent
+        ));
+        // -> |### : wall directly behind entrance window (x in [-1, 0], z in [0, 1], y in [64, 65])
+        // is occluded by the opening on parent piece even under speculative contact.
+        assert!(static_block_unreachable(
+            &edge,
+            0,
+            0,
+            (Pose::IDENTITY, IVec3::new(-1, 64, 0)),
+            &to_plot,
+            &in_parent
+        ));
+        // Frame pillar beside entrance window (x in [-1, 0], z in [2, 3] outside half_w=1.0) stays solid!
+        assert!(!static_block_unreachable(
+            &edge,
+            0,
+            0,
+            (Pose::IDENTITY, IVec3::new(-1, 64, 2)),
+            &to_plot,
+            &in_parent
+        ));
+        // Sub-voxel or dynamic obstacle witness on entrance side in destination (s = +0.45 > 0)
+        // is unreachable on child piece even if its voxel spans [-0.5, +0.5].
+        assert!(other_witness_unreachable(
+            &edge,
+            1,
+            0,
+            Vec3::new(0.45, 65.5, 1.0),
+            &to_plot,
+            &in_parent
+        ));
+        // Exit-side floor/obstacle witness (s = -0.05 <= 0) remains solid on child piece.
+        assert!(!other_witness_unreachable(
+            &edge,
+            1,
+            0,
+            Vec3::new(-0.05, 64.999, 1.0),
+            &to_plot,
+            &in_parent
+        ));
+    }
+
+    #[test]
+    fn persisted_manifold_info_survives_across_steps_without_aliasing() {
+        use crate::scene::SableManifoldInfo;
+        use rapier3d::glamx::IVec3;
+
+        let map = SableManifoldInfoMap::default();
+        let idx1 = map.insert(SableManifoldInfo::new(IVec3::new(3, 4, 5), IVec3::ZERO, 1, 0));
+        assert_ne!(idx1, 0);
+        for _ in 0..10 {
+            map.advance_step();
+            let idx2 = map.insert(SableManifoldInfo::new(IVec3::new(9, 9, 9), IVec3::ZERO, 2, 0));
+            assert_ne!(idx1, idx2);
+            assert_eq!(map.get(idx1).unwrap().pos_a, IVec3::new(3, 4, 5));
         }
     }
 }

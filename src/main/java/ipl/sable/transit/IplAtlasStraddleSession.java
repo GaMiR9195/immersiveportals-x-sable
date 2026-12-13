@@ -1,12 +1,18 @@
 package ipl.sable.transit;
 
+import dev.ryanhcode.sable.companion.math.BoundingBox3d;
 import dev.ryanhcode.sable.physics.impl.rapier.Rapier3D;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
+import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
+import dev.ryanhcode.sable.sublevel.system.ticket.PhysicsChunkTicketManager;
 import ipl.sable.atlas.IplScenes;
 import ipl.sable.natives.IplRapierNatives;
+import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniond;
@@ -155,8 +161,38 @@ public final class IplAtlasStraddleSession {
         }
         SESSIONS.put(key, session);
         sessionsChanged();
+        if (physical) {
+            warmDestinationTerrain(dest, sub, session.mapping);
+        }
         LOG.debug("[IPL-IMAGE] start {} node={} dest={}", key.path(), node, dest.dimension().location());
         return true;
+    }
+
+    /** Ensures loaded destination terrain sections are uploaded before the current substep solves. */
+    private static void warmDestinationTerrain(
+        ServerLevel dest, ServerSubLevel sub, IplStraddlePoseMap.StraddleMapping mapping
+    ) {
+        SubLevelPhysicsSystem system = SubLevelPhysicsSystem.get(dest);
+        if (system == null) return;
+        PhysicsChunkTicketManager tickets = system.getTicketManager();
+        var pipeline = system.getPipeline();
+        BoundingBox3d mapped = mapping.mapAabb(IplContraptionMaterial.worldBounds(sub));
+        mapped.expand(2.0, mapped);
+        int minX = Mth.floor(mapped.minX()) >> 4, maxX = Mth.floor(mapped.maxX()) >> 4;
+        int minY = Mth.floor(mapped.minY()) >> 4, maxY = Mth.floor(mapped.maxY()) >> 4;
+        int minZ = Mth.floor(mapped.minZ()) >> 4, maxZ = Mth.floor(mapped.maxZ()) >> 4;
+        if ((long) (maxX - minX + 1) * (maxZ - minZ + 1) * (maxY - minY + 1) > 4096L) return;
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                if (!PhysicsChunkTicketManager.isChunkLoadedEnough(dest, x, z)) continue;
+                LevelChunk chunk = dest.getChunk(x, z);
+                for (int y = minY; y <= maxY; y++) {
+                    int index = dest.getSectionIndexFromSectionY(y);
+                    if (index < 0 || index >= dest.getSectionsCount()) continue;
+                    tickets.addSectionIfNotTracked(dest, chunk.getSection(index), SectionPos.of(x, y, z), pipeline);
+                }
+            }
+        }
     }
 
     /**

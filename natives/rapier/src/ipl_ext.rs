@@ -97,6 +97,42 @@ impl IplPieceEdge {
             false
         }
     }
+
+    /// Signed distance of `p` (this edge's parent frame) to the plane, positive on the entry side.
+    #[inline]
+    pub fn side(&self, p: DVec3) -> f64 {
+        (p - self.origin).dot(self.normal)
+    }
+
+    /// Piece of a point `p` (parent frame) of `piece` material this edge splits. The entry side
+    /// is the parent's. Past the plane is the child's inside the rectangle; beside it only for
+    /// the child's own material, whose unpassed part belongs to the parent wherever it sticks out.
+    #[inline]
+    pub fn cut(&self, piece: u8, p: DVec3) -> u8 {
+        let rel = p - self.origin;
+        if rel.dot(self.normal) >= 0.0 {
+            self.parent
+        } else if piece == self.child
+            || (rel.dot(self.axis_w).abs() <= self.half_w && rel.dot(self.axis_h).abs() <= self.half_h)
+        {
+            self.child
+        } else {
+            piece
+        }
+    }
+
+    /// Whether a block of `piece` centred at `c` (parent frame), reaching `reach` along the
+    /// normal, lies across the plane over the rectangle on its own piece's side.
+    #[inline]
+    fn straddles(&self, piece: u8, c: DVec3, reach: f64) -> bool {
+        let rel = c - self.origin;
+        let cs = rel.dot(self.normal);
+        let consistent = if piece == self.parent { cs >= 0.0 } else { piece == self.child && cs < 0.0 };
+        consistent
+            && cs.abs() <= reach
+            && rel.dot(self.axis_w).abs() <= self.half_w
+            && rel.dot(self.axis_h).abs() <= self.half_h
+    }
 }
 
 /// Piece data of one body (see the module docs).
@@ -145,6 +181,45 @@ impl IplPieces {
         })
     }
 
+    /// Conservative dispatcher pre-test for a mounted kinematic contraption block.
+    #[inline]
+    pub fn mounted_may_be(
+        &self,
+        info: &crate::ActiveLevelColliderInfo,
+        body_com: Option<DVec3>,
+        node: u8,
+        block: rapier3d::glamx::IVec3,
+    ) -> bool {
+        const BAND: f64 = 8.0;
+        let label = info
+            .contraption_labels
+            .get(&(block.x, block.y, block.z))
+            .copied()
+            .unwrap_or(0);
+        if label == node {
+            return true;
+        }
+        if self.edges.is_empty() {
+            return false;
+        }
+        let Some((body_com, own_com, label_pose)) =
+            body_com.zip(info.center_of_mass).and_then(|(bc, oc)| info.label_pose.map(|lp| (bc, oc, lp)))
+        else {
+            return self.edges.iter().any(|e| label == e.parent || label == e.child);
+        };
+        let local_centre = (block.as_dvec3() + DVec3::splat(0.5) - own_com).as_vec3();
+        let centre = label_pose.transform_point(local_centre).as_dvec3() + body_com;
+        self.edges.iter().any(|e| {
+            if label != e.parent && label != e.child {
+                return false;
+            }
+            let d = centre - e.plot_origin;
+            d.dot(e.plot_normal).abs() <= BAND
+                && d.dot(e.plot_axis_w).abs() <= e.plot_half_w.max(e.half_w) + BAND
+                && d.dot(e.plot_axis_h).abs() <= e.plot_half_h.max(e.half_h) + BAND
+        })
+    }
+
     /// Piece of a contact point (`plot`) on a block of a kinematic contraption mounted on the
     /// body, by the voxels' rule ([`Self::classify_voxel`]) for a block that moves: the block's
     /// label, moved through every aperture rectangle its centre passed since the labels were made
@@ -160,34 +235,50 @@ impl IplPieces {
         plot: DVec3,
         in_parent: impl Fn(u8, DVec3) -> Option<DVec3>,
     ) -> u8 {
-        let piece = old.map_or(label, |old| self.crossed(label, old, centre, &in_parent));
+        let piece = self.mounted_piece(label, old, centre, &in_parent);
         for e in &self.edges {
-            if piece != e.parent && piece != e.child {
+            if !self.splits_mounted(e, label, old, piece, centre, &in_parent) {
                 continue;
             }
-            let (Some(c), Some(p)) = (in_parent(e.parent, centre), in_parent(e.parent, plot)) else {
+            let Some(p) = in_parent(e.parent, plot) else {
                 continue;
             };
-            let centre_rel = c - e.origin;
-            let rel = p - e.origin;
-            let cs = centre_rel.dot(e.normal);
-            let consistent = if piece == e.parent { cs >= 0.0 } else { cs < 0.0 };
-            if !consistent
-                || (piece == label && old.is_some_and(|old| !e.owns_voxel(label, old)))
-                || cs.abs() > MOUNTED_BLOCK_RADIUS
-                || centre_rel.dot(e.axis_w).abs() > e.half_w
-                || centre_rel.dot(e.axis_h).abs() > e.half_h
-                || rel.dot(e.axis_w).abs() > e.half_w
-                || rel.dot(e.axis_h).abs() > e.half_h
-            {
-                continue;
-            }
-            let target = if rel.dot(e.normal) >= 0.0 { e.parent } else { e.child };
+            let target = e.cut(piece, p);
             if target != piece {
                 return target;
             }
         }
         piece
+    }
+
+    /// Piece of the whole mounted block before any split ([`Self::classify_mounted`]).
+    pub fn mounted_piece(
+        &self,
+        label: u8,
+        old: Option<DVec3>,
+        centre: DVec3,
+        in_parent: &impl Fn(u8, DVec3) -> Option<DVec3>,
+    ) -> u8 {
+        old.map_or(label, |old| self.crossed(label, old, centre, in_parent))
+    }
+
+    /// Whether edge `e` splits the mounted block of `piece` centred at `centre`.
+    pub fn splits_mounted(
+        &self,
+        e: &IplPieceEdge,
+        label: u8,
+        old: Option<DVec3>,
+        piece: u8,
+        centre: DVec3,
+        in_parent: &impl Fn(u8, DVec3) -> Option<DVec3>,
+    ) -> bool {
+        if piece != e.parent && piece != e.child {
+            return false;
+        }
+        if piece == label && old.is_some_and(|old| !e.owns_voxel(label, old)) {
+            return false;
+        }
+        in_parent(e.parent, centre).is_some_and(|c| e.straddles(piece, c, MOUNTED_BLOCK_RADIUS + 0.12))
     }
 
     /// Piece of material labelled `label` whose centre was at `old` when the labels were made
@@ -264,53 +355,57 @@ impl IplPieces {
         voxel: rapier3d::glamx::IVec3,
         in_parent: impl Fn(u8, DVec3) -> Option<DVec3>,
     ) -> u8 {
-        let label = self.label(voxel.x, voxel.y, voxel.z);
-        let centre = voxel.as_dvec3() + DVec3::splat(0.5);
-        let piece = self.crossed(label, centre, centre, &in_parent);
+        let (label, piece) = self.voxel_piece(voxel, &in_parent);
         for e in &self.edges {
-            if piece != e.parent && piece != e.child {
+            if !self.splits_voxel(e, label, piece, voxel, &in_parent) {
                 continue;
             }
-            let (Some(p), Some(c)) = (in_parent(e.parent, plot), in_parent(e.parent, centre))
-            else {
+            let Some(p) = in_parent(e.parent, plot) else {
                 continue;
             };
-            let rel = p - e.origin;
-            let centre_rel = c - e.origin;
-            let cs = centre_rel.dot(e.normal);
-            let mut reach = 0.0;
-            for axis in [DVec3::X, DVec3::Y, DVec3::Z] {
-                if let Some(p) = in_parent(e.parent, centre + axis) {
-                    reach += (p - c).dot(e.normal).abs() * 0.5;
-                }
-            }
-            // Only material on its label's side can be geometrically split. A U arm
-            // that went around the frame cannot be stolen by the opposite face.
-            let consistent = if piece == e.parent {
-                cs >= 0.0
-            } else {
-                cs < 0.0
-            };
-            if !consistent
-                || (piece == label && !e.owns_voxel(label, centre))
-                || cs.abs() > reach + 0.05
-                || centre_rel.dot(e.axis_w).abs() > e.half_w
-                || centre_rel.dot(e.axis_h).abs() > e.half_h
-                || rel.dot(e.axis_w).abs() > e.half_w
-                || rel.dot(e.axis_h).abs() > e.half_h
-            {
-                continue;
-            }
-            let target = if rel.dot(e.normal) >= 0.0 {
-                e.parent
-            } else {
-                e.child
-            };
+            let target = e.cut(piece, p);
             if target != piece {
                 return target;
             }
         }
         piece
+    }
+
+    /// Label of `voxel` and its piece before any split ([`Self::classify_voxel`]).
+    pub fn voxel_piece(
+        &self,
+        voxel: rapier3d::glamx::IVec3,
+        in_parent: &impl Fn(u8, DVec3) -> Option<DVec3>,
+    ) -> (u8, u8) {
+        let label = self.label(voxel.x, voxel.y, voxel.z);
+        let centre = voxel.as_dvec3() + DVec3::splat(0.5);
+        (label, self.crossed(label, centre, centre, in_parent))
+    }
+
+    /// Whether edge `e` splits `voxel` of `piece`. Only material on its label's side can be
+    /// split: a U arm that went around the frame cannot be stolen by the opposite face.
+    pub fn splits_voxel(
+        &self,
+        e: &IplPieceEdge,
+        label: u8,
+        piece: u8,
+        voxel: rapier3d::glamx::IVec3,
+        in_parent: &impl Fn(u8, DVec3) -> Option<DVec3>,
+    ) -> bool {
+        let centre = voxel.as_dvec3() + DVec3::splat(0.5);
+        if (piece != e.parent && piece != e.child) || (piece == label && !e.owns_voxel(label, centre)) {
+            return false;
+        }
+        let Some(c) = in_parent(e.parent, centre) else {
+            return false;
+        };
+        let mut reach = 0.12;
+        for axis in [DVec3::X, DVec3::Y, DVec3::Z] {
+            if let Some(p) = in_parent(e.parent, centre + axis) {
+                reach += (p - c).dot(e.normal).abs() * 0.5;
+            }
+        }
+        e.straddles(piece, c, reach)
     }
 }
 
@@ -556,19 +651,33 @@ pub extern "system" fn Java_ipl_sable_natives_IplRapierNatives_setImageNode<'loc
         .get_or_insert_with(Default::default)
         .image_nodes
         .insert(handle, node as u8);
+    let mounted = info.mounted.clone();
+    let mut targets = vec![handle];
+    for cid in mounted {
+        if let Some(contraption) = sable_data.level_colliders.get(&cid) {
+            for (ch, bh) in &contraption.image_links {
+                if *bh == handle {
+                    targets.push(*ch);
+                }
+            }
+        }
+    }
+    drop(sable_data);
     // Mirror the node on the shape so the dispatcher can cull foreign material early.
     let mut sim_data = scene
         .sim_data
         .write()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    if let Some(collider) = sim_data.collider_set.get_mut(handle)
-        && let Some(existing) = collider.shape().as_shape::<crate::collider::LevelCollider>().copied()
-        && existing.piece != node as u8
-    {
-        collider.set_shape(rapier3d::prelude::SharedShape::new(crate::collider::LevelCollider {
-            piece: node as u8,
-            ..existing
-        }));
+    for target in targets {
+        if let Some(collider) = sim_data.collider_set.get_mut(target)
+            && let Some(existing) = collider.shape().as_shape::<crate::collider::LevelCollider>().copied()
+            && existing.piece != node as u8
+        {
+            collider.set_shape(rapier3d::prelude::SharedShape::new(crate::collider::LevelCollider {
+                piece: node as u8,
+                ..existing
+            }));
+        }
     }
 }
 
@@ -588,16 +697,24 @@ pub extern "system" fn Java_ipl_sable_natives_IplRapierNatives_clearPieces<'loca
         .sable_data
         .write()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let changed = if let Some(info) = sable_data
+    let (changed, mounted) = if let Some(info) = sable_data
         .level_colliders
         .get_mut(&(body_id as LevelColliderID))
     {
-        info.pieces.take().is_some()
+        (info.pieces.take().is_some(), info.mounted.clone())
     } else {
-        false
+        (false, Vec::new())
     };
+    let mut mounted_changed = false;
+    for cid in mounted {
+        if let Some(contraption) = sable_data.level_colliders.get_mut(&cid) {
+            mounted_changed |= !contraption.contraption_labels.is_empty() || contraption.label_pose.is_some();
+            contraption.contraption_labels.clear();
+            contraption.label_pose = None;
+        }
+    }
     drop(sable_data);
-    if changed {
+    if changed || mounted_changed {
         invalidate_piece_contacts(scene, body_id as LevelColliderID);
     }
 }
@@ -857,9 +974,23 @@ pub extern "system" fn Java_ipl_sable_natives_IplRapierNatives_setContraptionLab
         .sable_data
         .write()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    if let Some(info) = sable_data.level_colliders.get_mut(&(id as LevelColliderID)) {
-        info.contraption_labels = map;
+    let Some(info) = sable_data.level_colliders.get_mut(&(id as LevelColliderID)) else {
+        return;
+    };
+    if info.contraption_labels == map {
+        return;
     }
+    info.contraption_labels = map;
+    // Labels are not part of Rapier's shape revision: kept manifolds must be rebuilt.
+    let Some(mount) = info.mount else {
+        return;
+    };
+    if let Some(pieces) = sable_data.level_colliders.get_mut(&mount).and_then(|b| b.pieces.as_mut()) {
+        pieces.dirty_contacts = true;
+        return;
+    }
+    drop(sable_data);
+    invalidate_piece_contacts(scene, mount);
 }
 
 /// Makes the images of contraption `id` mirror the images of its body: one per body image, in
@@ -914,12 +1045,16 @@ pub fn sync_contraption_images(
         let Some(mirror) = sim.collider_set.get(body_image) else {
             continue;
         };
-        let Some(chart) = mirror.shape().as_shape::<LevelCollider>().map(|s| s.chart) else {
+        let Some((chart, piece)) = mirror
+            .shape()
+            .as_shape::<LevelCollider>()
+            .map(|s| (s.chart, s.piece))
+        else {
             continue;
         };
         let prefix = mirror.portal_prefix().copied();
         let groups = mirror.collision_groups();
-        let collider = ColliderBuilder::new(SharedShape::new(LevelCollider { chart, piece: 0, ..shape }))
+        let collider = ColliderBuilder::new(SharedShape::new(LevelCollider { chart, piece, ..shape }))
             .friction(friction)
             .active_events(ActiveEvents::CONTACT_FORCE_EVENTS)
             .active_hooks(ActiveHooks::MODIFY_SOLVER_CONTACTS)
@@ -1076,6 +1211,31 @@ mod piece_routing_tests {
         assert_eq!(
             pieces.classify_voxel(surface, rapier3d::glamx::IVec3::ZERO, |_, p| Some(p)),
             1
+        );
+    }
+
+    #[test]
+    fn crossed_block_unpassed_back_corner_stays_parent_even_outside_lateral_aperture() {
+        let mut pieces = IplPieces::default();
+        let mut e = exact(0, 1, 0.0);
+        e.half_w = 1.0;
+        e.plot_half_w = 1.0;
+        pieces.edges = vec![e];
+        // Mounted block crossed through aperture (old x=0.2, centre x=-0.2, y=0.85 <= 1.0),
+        // while its rotated back corner sits at x=+0.2, y=1.15 (> half_w).
+        let old = DVec3::new(0.2, 0.85, 0.0);
+        let centre = DVec3::new(-0.2, 0.85, 0.0);
+        let back_corner = DVec3::new(0.2, 1.15, 0.0);
+        assert_eq!(
+            pieces.classify_mounted(0, Some(old), centre, back_corner, |_, p| Some(p)),
+            0
+        );
+        // Conversely, a parent block whose centre has NOT crossed (x=+0.2) hitting the frame
+        // beside the aperture (x=-0.1, y=1.15 > half_w) stays in parent (0) so frames remain solid.
+        let frame_corner = DVec3::new(-0.1, 1.15, 0.0);
+        assert_eq!(
+            pieces.classify_mounted(0, Some(old), old, frame_corner, |_, p| Some(p)),
+            0
         );
     }
 }

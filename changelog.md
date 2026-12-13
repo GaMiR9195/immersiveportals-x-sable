@@ -6,8 +6,8 @@ and this project tries to adhere to [Semantic Versioning](https://semver.org/spe
 
 ## [0.7.0]
 
-Create contraptions on ships go through portals with their ship, particles fly through portals,
-every camera works with portals, and contraptions on ships no longer vanish.
+Create contraptions on ships go through portals with their ship, entity and held-item models cross
+portals by their rendered geometry, particles fly through portals, and every camera works with portals.
 
 ### Added
 
@@ -27,19 +27,22 @@ every camera works with portals, and contraptions on ships no longer vanish.
     behind its labels. A new contraption starts in the piece of the block it hangs on. The labels end
     and flip with the ship's and reach the natives through `setContraptionLabels`.
   - Physics: every image of the ship carries an image of the contraption at its place on the ship
-    (created, moved and removed by the natives with the ship's images). Each collider keeps only the
-    contacts of the blocks in its piece by the same rule (`hooks.rs`, `IplPieces::classify_mounted`),
-    a contact belonging to the block its manifold was built from, like a ship voxel's; a block
-    changes piece the moment its centre passes the opening within a physics step.
-  - Sessions: a contraption block that touches an opening from the front or passes it opens the
-    session like a ship voxel; the swept volume never opens one. A session stays open while a
-    contraption block is in its piece, or while a turning contraption next to it can swing into it
+    (created, moved and removed by the natives with the ship's images). Apertures and labels are
+    sampled right before each armed Rapier substep after every chart pushes its kinematic contraption
+    poses (`IplFusedStep.beforeArmedStep`), manifold voxel indices persist across steps without
+    aliasing, and each collider keeps only the contacts of the blocks in its piece (`hooks.rs`,
+    `IplPieces::classify_mounted`), ignoring terrain, sub-voxel shapes and bodies occluded behind an
+    entrance or exit opening while keeping portal frames solid.
+  - Sessions: a contraption block approaching or crossing an opening from the front pre-arms and holds
+    the session (`IplContraptionShape.entering`, `held`), translating and turning contraptions alike;
+    the swept volume never opens one. A session stays open while a
+    contraption block is in its piece, or while a contraption touches or can swing into its opening
     (one edge, never further), so a same-dimension portal pair cannot stack sessions. A contraption
     ends its crossing in its ship's flip, which waits for it like for the ship's voxels: for blocks
     that have not passed the portal plane yet and for blocks that passed but still lie across the
     opening, so none is cut off or left inside the terrain behind the exit; a block that went past
-    the plane beside the frame keeps nobody waiting. Destination terrain is loaded for physics under the
-    whole reach of the contraption.
+    the plane beside the frame keeps nobody waiting. Destination terrain is pre-warmed and loaded for
+    physics under the whole reach of approaching and crossing contraptions.
   - Entities: Create's contraption collision runs once per piece, at the piece's pose, against the
     entities of the piece's level and the blocks of that piece only; a block lying across the
     opening collides on each side only with its part on that side, cut at the plane
@@ -62,6 +65,19 @@ every camera works with portals, and contraptions on ships no longer vanish.
   - Other mods: contraptions are a registry of kinds (`IplContraptions.register`,
     `IplContraptionKind`); Create's is one. A kind reports a structure's blocks, local frame and
     reach, and pieces, sessions, collision and rendering handle it like Create's.
+- **Geometry-driven cross-portal model routing** (`IplEntityPortalModels`, `IplPortalModels`). Entities,
+  long held items, custom models and animations (EMF, ETF, GeckoLib, PlayerAnimator, Display entities),
+  and block entities with under-reported render bounds trigger cross-portal routing as soon as their
+  rendered geometry reaches a portal opening.
+  - Candidate models near openings are recorded once per render frame in their home world space (no
+    duplicate `EntityRenderer` runs or double-ticked animations, zero frame lag across portal passes)
+    and cut across finite 5-plane portal openings (`IplRouteSolver`), so geometry passing beside a
+    freestanding frame stays uncut on its own side while protruding weapons, limbs and wings appear
+    seamlessly beyond the exit.
+  - First-person views suppress the local player's own protruding third-person geometry right in front
+    of the virtual portal camera while preserving full routed visibility in third person, mirrors and
+    external portal views. Per-vertex Iris shader entity, block-entity and held-item material IDs and
+    entity draw groups are preserved across cuts (`IrisInterface`).
 - **Particles through portals** (`ParticleTeleportation`). Any particle, vanilla or modded, that
   moves by `Particle.move` or by its velocity and crosses a teleportable portal from its front goes
   on beyond the exit, with its velocity turned by the portal, into the other dimension for
@@ -81,6 +97,11 @@ every camera works with portals, and contraptions on ships no longer vanish.
 
 ### Fixed
 
+- **Flywheel block-entity parts disappearing on straddled ship projections** (`IplFlywheelFallback`).
+  Rotating bearing heads, shafts and other Flywheel-visualized block-entity parts on the projected
+  half of a straddled ship vanished once pulled more than ~2 blocks past the portal frame (cross-level
+  index wipe and owner-level spoofing during projection block-entity passes). Projections now collect
+  visualizable block entities directly from the plot per level.
 - **Bearings, pistons and pulleys snapping back on a new client block entity** (a ship moved to
   another dimension, a chunk sent again). Create eases each update in from the client's angle,
   which is 0 for a new block entity: the contraption jumped to its assembly angle and caught up

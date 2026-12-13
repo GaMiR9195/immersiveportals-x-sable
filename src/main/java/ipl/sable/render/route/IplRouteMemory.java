@@ -29,6 +29,11 @@ final class IplRouteMemory {
 	boolean holding;
 	/** Route-space box of what the model drew in its last recording; null when it drew nothing. */
 	@Nullable AABB geometry;
+	/** Measured vertex reach radius from the anchor point, for models with under-reported bounds. */
+	boolean measured;
+	double localRadius;
+	long measuredTick = Long.MIN_VALUE;
+	int measuredSignature;
 
 	// Layout of the last recording (render types and units per recording).
 	int recordings;

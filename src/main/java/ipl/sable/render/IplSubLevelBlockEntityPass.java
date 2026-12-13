@@ -316,7 +316,8 @@ public final class IplSubLevelBlockEntityPass {
             minX = Math.min(minX, c.x); minY = Math.min(minY, c.y); minZ = Math.min(minZ, c.z);
             maxX = Math.max(maxX, c.x); maxY = Math.max(maxY, c.y); maxZ = Math.max(maxZ, c.z);
         }
-        return IplSubLevelRenderVisibility.inPassFrustum(new AABB(minX, minY, minZ, maxX, maxY, maxZ));
+        return IplSubLevelRenderVisibility.inPassFrustum(new AABB(minX, minY, minZ, maxX, maxY, maxZ))
+            || IplSubLevelRenderVisibility.inPassFrustum(box);
     }
 
     /**

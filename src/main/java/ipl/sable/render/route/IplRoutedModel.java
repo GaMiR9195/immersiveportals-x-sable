@@ -6,11 +6,14 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3d;
+import qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface;
 
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.Predicate;
 
 /**
  * A recorded model with the frame of each of its parts: what every level pass of the frame
@@ -47,16 +50,25 @@ final class IplRoutedModel implements IplPortalModel {
 	}
 
 	static IplRoutedModel route(IplModelRecorder recorder, IplModelAnchor anchor, IplRouteMemory memory) {
+		return route(recorder, anchor.level(), anchor.point(), anchor.frame(), memory);
+	}
+
+	static IplRoutedModel route(IplModelRecorder recorder, Level anchorLevel, Vector3d anchorPoint,
+								IplRouteFrame anchorFrame, IplRouteMemory memory) {
 		AABB box = recorder.bounds();
 		if (box == null) {
 			// Nothing drawn: nothing is held beyond an opening (a stale flag would keep it routed forever).
 			memory.holding = false;
 			memory.geometry = null;
+			memory.measured = true;
+			memory.localRadius = 0.0;
 			return EMPTY;
 		}
 		long start = IplPortalModelDiagnostics.start();
-		IplRouteSolver.Result result = IplRouteSolver.solve(recorder, anchor, memory, box);
+		IplRouteSolver.Result result = IplRouteSolver.solve(recorder, anchorLevel, anchorPoint, anchorFrame, memory, box);
 		memory.geometry = box;
+		memory.measured = true;
+		memory.localRadius = recorder.localRadius(anchorPoint.x, anchorPoint.y, anchorPoint.z);
 		if (IplPortalModelDiagnostics.ENABLED) {
 			int primitives = 0;
 			for (IplModelRecorder.Recording r : recorder.recordings()) primitives += r.units();
@@ -64,6 +76,10 @@ final class IplRoutedModel implements IplPortalModel {
 		}
 		return new IplRoutedModel(recorder.recordings(), result.frames(), result.uniform(), box,
 			recorder.ox, recorder.oy, recorder.oz);
+	}
+
+	List<IplRouteFrame> frames() {
+		return frames;
 	}
 
 	/** For diagnostics: the depth of the whole model's frame, or the depths it is split over. */
@@ -88,54 +104,78 @@ final class IplRoutedModel implements IplPortalModel {
 
 	@Override
 	public void emit(Level level, MultiBufferSource buffers, Vec3 camera) {
+		emitFiltered(level, buffers, camera, null);
+	}
+
+	/** Writes the parts in {@code level} whose frames satisfy {@code filter} (or all when null). */
+	void emitFiltered(Level level, MultiBufferSource buffers, Vec3 camera, @Nullable Predicate<IplRouteFrame> filter) {
 		if (!drawsIn(level)) return;
-		if (uniform >= 0) {
-			IplRouteFrame f = frames.get(uniform);
-			if (f.level != level) return;
-			IplModelRecorder.Placement pl = placement(f, camera);
-			for (IplModelRecorder.Recording r : recordings) {
-				if (r.count > 0) r.writeAll(buffers.getBuffer(r.type), pl);
-			}
-			return;
-		}
-		int n = frames.size();
-		IplModelRecorder.Placement[] placements = new IplModelRecorder.Placement[n];
-		boolean[] here = new boolean[n];
-		for (int i = 0; i < n; i++) here[i] = frames.get(i).level == level;
-		for (IplModelRecorder.Recording r : recordings) {
-			if (r.count == 0) continue;
-			if (r.primitiveSize == 0) {
-				int fi = r.primFrame[0];
-				if (fi >= 0 && here[fi]) r.writeAll(buffers.getBuffer(r.type), placement(placements, fi, camera));
-				continue;
-			}
-			VertexConsumer out = null;
-			int[] primFrame = r.primFrame;
-			int[] pieces = r.pieces;
-			int at = 0;
-			for (int p = 0, prims = r.primitives(); p < prims; ) {
-				int fi = primFrame[p];
-				if (fi >= 0) {
-					// A run of whole primitives in one frame.
-					int end = p + 1;
-					while (end < prims && primFrame[end] == fi) end++;
-					if (here[fi]) {
-						if (out == null) out = buffers.getBuffer(r.type);
-						r.writePrimitives(out, p, end, placement(placements, fi, camera));
+		long savedMaterial = IrisInterface.invoker.captureMaterialState();
+		try {
+			if (uniform >= 0) {
+				IplRouteFrame f = frames.get(uniform);
+				if (f.level != level || (filter != null && !filter.test(f))) return;
+				IplModelRecorder.Placement pl = placement(f, camera);
+				for (IplModelRecorder.Recording r : recordings) {
+					if (r.count > 0) {
+						r.resetAppliedMaterial();
+						r.writeAll(buffers.getBuffer(r.type), pl);
 					}
-					p = end;
+				}
+				return;
+			}
+			int n = frames.size();
+			IplModelRecorder.Placement[] placements = new IplModelRecorder.Placement[n];
+			boolean[] here = new boolean[n];
+			boolean any = false;
+			for (int i = 0; i < n; i++) {
+				IplRouteFrame f = frames.get(i);
+				if (f.level == level && (filter == null || filter.test(f))) {
+					here[i] = true;
+					any = true;
+				}
+			}
+			if (!any) return;
+			for (IplModelRecorder.Recording r : recordings) {
+				if (r.count == 0) continue;
+				r.resetAppliedMaterial();
+				if (r.primitiveSize == 0) {
+					int fi = r.primFrame[0];
+					if (fi >= 0 && here[fi]) {
+						r.writeAll(buffers.getBuffer(r.type), placement(placements, fi, camera));
+					}
 					continue;
 				}
-				while (at < r.piecesSize && pieces[at] == p) {
-					int pf = pieces[at + 1], count = pieces[at + 2];
-					if (here[pf]) {
-						if (out == null) out = buffers.getBuffer(r.type);
-						r.writePart(out, pieces, at + 3, count, placement(placements, pf, camera));
+				VertexConsumer out = null;
+				int[] primFrame = r.primFrame;
+				int[] pieces = r.pieces;
+				int at = 0;
+				for (int p = 0, prims = r.primitives(); p < prims; ) {
+					int fi = primFrame[p];
+					if (fi >= 0) {
+						// A run of whole primitives in one frame.
+						int end = p + 1;
+						while (end < prims && primFrame[end] == fi) end++;
+						if (here[fi]) {
+							if (out == null) out = buffers.getBuffer(r.type);
+							r.writePrimitives(out, p, end, placement(placements, fi, camera));
+						}
+						p = end;
+						continue;
 					}
-					at += 3 + count;
+					while (at < r.piecesSize && pieces[at] == p) {
+						int pf = pieces[at + 1], count = pieces[at + 2];
+						if (here[pf]) {
+							if (out == null) out = buffers.getBuffer(r.type);
+							r.writePart(out, pieces, at + 3, count, placement(placements, pf, camera));
+						}
+						at += 3 + count;
+					}
+					p++;
 				}
-				p++;
 			}
+		} finally {
+			IrisInterface.invoker.applyMaterialState(savedMaterial);
 		}
 	}
 

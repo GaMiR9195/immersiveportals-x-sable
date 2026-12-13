@@ -1,8 +1,10 @@
 package qouteall.imm_ptl.core.mixin.client.render;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.mojang.blaze3d.vertex.PoseStack;
+import ipl.sable.render.route.IplEntityPortalModels;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
@@ -33,6 +35,16 @@ public class MixinEntityRenderDispatcher {
             cir.setReturnValue(false);
             cir.cancel();
         }
+    }
+
+    @ModifyReturnValue(
+        method = "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;shouldRender(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/culling/Frustum;DDD)Z",
+        at = @At("RETURN")
+    )
+    private boolean ip_rescueOversizedModelFrustum(
+        boolean original, Entity entity, Frustum frustum, double camX, double camY, double camZ
+    ) {
+        return IplEntityPortalModels.inFrustum(entity, frustum, original);
     }
     
     @WrapMethod(

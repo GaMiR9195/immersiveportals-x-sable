@@ -59,7 +59,8 @@ public abstract class RapierPipelineMixin {
     /**
      * The fused driver runs every pipeline's {@code physicsTick} per substep (contraption poses,
      * wake-ups), but only the armed call steps the shared world: one native step per substep,
-     * after every chart pushed its kinematic poses. Stock natives step every pipeline.
+     * after every chart pushed its kinematic poses, right after the piece labels are sampled for
+     * those poses. Stock natives step every pipeline.
      */
     @WrapOperation(
         method = "physicsTick",
@@ -68,6 +69,7 @@ public abstract class RapierPipelineMixin {
     )
     private void ipl$armWorldStep(long sceneHandle, double timeStep, Operation<Void> original) {
         if (IplFusedStep.mayStepWorld()) {
+            IplFusedStep.beforeArmedStep();
             original.call(sceneHandle, timeStep);
         }
     }
