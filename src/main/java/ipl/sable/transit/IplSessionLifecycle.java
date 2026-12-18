@@ -1,5 +1,6 @@
 package ipl.sable.transit;
 
+import ipl.sable.IplLagProbe;
 import dev.ryanhcode.sable.companion.math.Pose3d;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
@@ -11,7 +12,6 @@ import org.jetbrains.annotations.Nullable;
 import qouteall.imm_ptl.core.portal.Portal;
 
 import java.util.ArrayList;
-import java.util.BitSet;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -45,7 +45,17 @@ final class IplSessionLifecycle {
 
     private IplSessionLifecycle() {}
 
-    static void settle(ServerSubLevel ship, int tick) {
+    // IplLagProbe (temporary)
+        static void settle(ServerSubLevel ship, int tick) {
+        long probe = IplLagProbe.now();
+        try {
+            settleUnprobed(ship, tick);
+        } finally {
+            IplLagProbe.span(false, "container/settle", probe);
+        }
+    }
+
+private static void settleUnprobed(ServerSubLevel ship, int tick) {
         Body body = IplPieceTracker.tracked(ship);
         if (body == null || !body.hasSessions()) return;
         IplStraddleSessionSync.batch(() -> {
@@ -66,14 +76,12 @@ final class IplSessionLifecycle {
         final Bounds envelope;
         /** Material actually owned in each real chart, for paths that already hold material. */
         final Map<ServerLevel, Bounds> owned = new HashMap<>();
-        /** Pieces the body's contraptions are in or may swing into (lazy). */
-        @Nullable BitSet contraptionPieces;
 
         private Settlement(ServerSubLevel ship, Body body, List<IplTransitPath> paths) {
             this.ship = ship;
             this.body = body;
             this.pose = new Pose3d(ship.logicalPose());
-            this.material = new IplMaterialSnapshot(ship.getPlot(), body.map);
+            this.material = new IplMaterialSnapshot(ship.getPlot(), body.map, IplContraptionMaterial.shapes(ship));
             this.paths = paths;
             this.envelope = material.allBounds();
             nodes.put("", IplPieceMap.NATIVE);
@@ -172,27 +180,11 @@ final class IplSessionLifecycle {
         }
 
         /**
-         * A path stays open while it cuts material, while the body is split and spans it, or while
-         * a contraption on the body is in its piece or may swing into it.
+         * A path stays open while it cuts material (voxels or contraption blocks), or while the body
+         * is split and spans it.
          */
         boolean holds(IplTransitPath path, boolean split) {
-            return occupied(path) || split && intersects(path) || contraptionHolds(path);
-        }
-
-        boolean contraptionHolds(IplTransitPath path) {
-            int node = node(path);
-            if (node <= 0) return false;
-            if (contraptionPieces == null) {
-                List<IplPieceMap.Edge> edges = new ArrayList<>(paths.size());
-                for (IplTransitPath p : paths) {
-                    int child = node(p);
-                    if (child <= 0) continue;
-                    IplPieceMap.Aperture a = aperture(p);
-                    edges.add(new IplPieceMap.Edge(body.parent[child], child, a, a));
-                }
-                contraptionPieces = IplContraptionMaterial.held(ship, body.map, edges.toArray(new IplPieceMap.Edge[0]));
-            }
-            return contraptionPieces.get(node);
+            return occupied(path) || split && intersects(path);
         }
 
         boolean captureOwned() {
@@ -308,6 +300,7 @@ final class IplSessionLifecycle {
 
         /** Nothing is in any aperture: the body's material goes to one frame. */
         void collect(int tick) {
+            IplLagProbe.count(false, "collect", 1);
             IplTransitPath chosen = chooseFrame();
             if (chosen == null) return;
             int target = chosen.depth() == 0 ? IplPieceMap.NATIVE : node(chosen);

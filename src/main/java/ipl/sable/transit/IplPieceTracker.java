@@ -1,5 +1,6 @@
 package ipl.sable.transit;
 
+import ipl.sable.IplLagProbe;
 import dev.ryanhcode.sable.companion.math.BoundingBox3ic;
 import dev.ryanhcode.sable.companion.math.Pose3d;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
@@ -67,7 +68,11 @@ public final class IplPieceTracker {
     /** Half diagonal of a voxel: conservative lateral broad-phase margin. */
     private static final double VOXEL_RADIUS = 0.8660254037844386;
     /** Lateral slack of the bridge test: a voxel overlapping the rectangle edge still bridges. */
-    private static final double BRIDGE_SLACK = 0.5;
+    static final double BRIDGE_SLACK = 0.5;
+    /** Reach in front of an aperture at which material of a piece without a session there opens one. */
+    static final double PRE_ARM = 0.25;
+    /** Reach at which material of an open edge still bridges it. */
+    static final double HELD_SLACK = 0.05;
 
     private static final Map<UUID, Body> BODIES = new HashMap<>();
     /** Set while a flip copies or moves blocks: those block events are not placements. */
@@ -115,6 +120,8 @@ public final class IplPieceTracker {
         /** Non-air blocks per label of every labelled section, as (label, count) pairs. */
         final Long2ObjectOpenHashMap<int[]> counts = new Long2ObjectOpenHashMap<>();
         final int[] totals = new int[IplPieceMap.MAX_PIECE + 1];
+        /** Contraption blocks per label, as of the last count. */
+        final int[] contraptionTotals = new int[IplPieceMap.MAX_PIECE + 1];
         final LongOpenHashSet recount = new LongOpenHashSet();
         final LongOpenHashSet unsynced = new LongOpenHashSet();
         final LongOpenHashSet unpushed = new LongOpenHashSet();
@@ -160,7 +167,8 @@ public final class IplPieceTracker {
         int subtreeMaterial(int root) {
             int sum = 0;
             for (int n = 0; n <= IplPieceMap.MAX_PIECE; n++) {
-                if (totals[n] != 0 && inSubtree(n, root)) sum += totals[n];
+                int material = totals[n] + contraptionTotals[n];
+                if (material != 0 && inSubtree(n, root)) sum += material;
             }
             return sum;
         }
@@ -318,7 +326,17 @@ public final class IplPieceTracker {
         if (body != null) pushEdges(body, ship);
     }
 
-    private static void sample(Body body, ServerSubLevel ship, int tick) {
+    // IplLagProbe (temporary)
+        private static void sample(Body body, ServerSubLevel ship, int tick) {
+        long probe = IplLagProbe.now();
+        try {
+            sampleUnprobed(body, ship, tick);
+        } finally {
+            IplLagProbe.span(false, "container/sample", probe);
+        }
+    }
+
+private static void sampleUnprobed(Body body, ServerSubLevel ship, int tick) {
         body.pendingFlip = null;
         rebindObservation(body, ship);
         IplAtlasStraddleSession.refreshShip(ship);
@@ -326,25 +344,9 @@ public final class IplPieceTracker {
         IplContraptionMaterial.seed(ship, body.map);
         Pose3d now = new Pose3d(ship.logicalPose());
         Pose3dc previous = body.sampledPose == null ? ship.lastPose() : body.sampledPose;
-        double angle = 2.0*Math.acos(Math.min(1.0, Math.abs(previous.orientation().dot(now.orientation()))));
-        for (var entry : body.watches.entrySet()) {
-            Watch watch = entry.getValue();
-            if (watch.plot == null || watch.portal == null || watch.portal.isRemoved()) continue;
-            int parent = entry.getKey().node();
-            var mapping = parent == IplPieceMap.NATIVE ? null
-                : IplAtlasStraddleSession.sessionMapping(body.keys[parent]);
-            Pose3dc pose = mapping == null ? now : mapping.mapPose(now);
-            angle = Math.max(angle, IplApertureSweep.rotationAngle(watch.plot,
-                IplPieceMap.Aperture.of(watch.portal).toPlot(pose)));
-        }
-        double radius = 1.0;
-        BoundingBox3ic bounds = ship.getPlot().getBoundingBox();
-        for (int i = 0; i < 8; i++) {
-            var corner = new org.joml.Vector3d((i&1)==0 ? bounds.minX() : bounds.maxX()+1.0,
-                (i&2)==0 ? bounds.minY() : bounds.maxY()+1.0, (i&4)==0 ? bounds.minZ() : bounds.maxZ()+1.0);
-            radius = Math.max(radius, corner.distance(now.rotationPoint()));
-        }
-        int slices = IplTransitSettlement.angularSlices(angle, radius);
+        // One observed sweep per physics sample is enough: solver samples are frequent, and
+        // rotational micro-sweeps only turn one contact update into dozens of full portal scans.
+        int slices = 1;
         Pose3d start = new Pose3d(previous);
         body.motion++;
         for (int i = 1; i <= slices; i++) {
@@ -355,6 +357,7 @@ public final class IplPieceTracker {
             sweepAll(body, ship, tick, observed, fraction, (double)(i-1)/slices);
             body.sampledPose = observed;
         }
+        settleContraptionStrays(body, ship, tick);
         IplContraptionMaterial.sampled(ship, body.map);
         body.sampledMappings.clear();
         for (int node : body.liveNodes()) {
@@ -417,6 +420,16 @@ public final class IplPieceTracker {
         }
     }
 
+    /** Contraption labels checked against where their blocks stand, at every edge seen this sample. */
+    private static void settleContraptionStrays(Body body, ServerSubLevel ship, int tick) {
+        for (int n = 1; n <= IplPieceMap.MAX_PIECE; n++) {
+            if (body.keys[n] == null) continue;
+            Watch watch = body.edgeWatch(n);
+            if (watch == null || watch.plot == null || watch.seenTick != tick) continue;
+            IplContraptionMaterial.settleStrays(ship, body.map, body.parent[n], n, watch.plot);
+        }
+    }
+
     private static void free(Body body, int node) {
         body.keys[node] = null;
         body.parent[node] = -1;
@@ -428,7 +441,17 @@ public final class IplPieceTracker {
 
     // ------------------------------------------------------------------ apertures
 
-    private static void sweepAll(Body body, ServerSubLevel ship, int tick, Pose3dc observed, double fraction, double previousFraction) {
+    // IplLagProbe (temporary)
+        private static void sweepAll(Body body, ServerSubLevel ship, int tick, Pose3dc observed, double fraction, double previousFraction) {
+        long probe = IplLagProbe.now();
+        try {
+            sweepAllUnprobed(body, ship, tick, observed, fraction, previousFraction);
+        } finally {
+            IplLagProbe.span(false, "container/sample/sweepAll", probe);
+        }
+    }
+
+private static void sweepAllUnprobed(Body body, ServerSubLevel ship, int tick, Pose3dc observed, double fraction, double previousFraction) {
         // A newly entered piece may already intersect another portal this tick.
         // Visit newly opened nodes too; otherwise the first movement of the child
         // is lost and a nearby second aperture can be skipped permanently.
@@ -438,6 +461,7 @@ public final class IplPieceTracker {
         long revision;
         long contraptionRevision;
         do {
+            IplLagProbe.count(false, "sweep-passes", 1);
             revision = body.map.revision();
             contraptionRevision = body.map.contraptionRevision();
             List<Integer> nodes = new ArrayList<>(body.liveNodes());
@@ -553,13 +577,14 @@ public final class IplPieceTracker {
             int child = body.childOf(plan.parent, plan.portal.getUUID());
             Sweep current = sweep(body, ship.getPlot(), plan.now, plan.now,
                 plan.watch.zone, plan.parent, child);
+            int mounted = IplContraptionMaterial.touch(ship, body.map, plan.parent, child, plan.now);
             // Geometric pre-arming, not a velocity forecast: a voxel or a contraption block of the
             // piece already touches the aperture.
-            if (child < 0 && (current.bridging
-                || IplContraptionMaterial.entering(ship, body.map, plan.parent, plan.now))) {
+            if (child < 0 && (current.bridging || (mounted & IplContraptionMaterial.BRIDGING) != 0)) {
+                IplLagProbe.count(false, "session-open-by-prearm", 1);
                 child = openSession(body, ship, plan.parent, plan.portal);
             }
-            plan.watch.cut = current.cut;
+            plan.watch.cut = current.cut || (mounted & IplContraptionMaterial.CUT) != 0;
         }
     }
 
@@ -587,7 +612,18 @@ public final class IplPieceTracker {
         body.map.setLabel(BlockPos.getX(packed), BlockPos.getY(packed), BlockPos.getZ(packed), label);
     }
 
-    static int openSession(Body body, ServerSubLevel ship, int parentNode, Portal portal) {
+    // IplLagProbe (temporary)
+        static int openSession(Body body, ServerSubLevel ship, int parentNode, Portal portal) {
+        IplLagProbe.count(false, "session-open", 1);
+        long probe = IplLagProbe.now();
+        try {
+            return openSessionUnprobed(body, ship, parentNode, portal);
+        } finally {
+            IplLagProbe.span(false, "container/session-open", probe);
+        }
+    }
+
+private static int openSessionUnprobed(Body body, ServerSubLevel ship, int parentNode, Portal portal) {
         int node = body.freeNode();
         if (node < 0) {
             if (!loggedNodeCap) {
@@ -643,6 +679,7 @@ public final class IplPieceTracker {
     private static Sweep sweep(Body body, LevelPlot plot, IplPieceMap.Aperture before, IplPieceMap.Aperture now,
                                double zone, int node, int child) {
         Sweep out = new Sweep();
+        IplLagProbe.count(false, "sweeps", 1);
         BoundingBox3ic bounds = plot.getBoundingBox();
         double reach = now.voxelReach();
         double near = zone + reach;
@@ -674,6 +711,7 @@ public final class IplPieceTracker {
                     if (section == null || section.hasOnlyAir()) continue;
                     byte[] labels = body.map.section(SectionPos.asLong(sx, sy, sz));
                     if (!IplApertureSweep.boxMayIntersect(before, now, sx << 4, sy << 4, sz << 4, 16.0, r)) continue;
+                    IplLagProbe.count(false, "sweep-sections", 1);
                     sweepSection(out, section, labels, before, now, zone, near, reach, node, child,
                         Math.max(x0, sx << 4), Math.max(y0, sy << 4), Math.max(z0, sz << 4),
                         Math.min(x1, (sx << 4) + 15), Math.min(y1, (sy << 4) + 15), Math.min(z1, (sz << 4) + 15));
@@ -713,8 +751,8 @@ public final class IplPieceTracker {
                     // neither keep the session alive nor be cut by its plane (the label-time material rule).
                     boolean consistent = onChildSide ? s1 < 0.0 : s1 >= 0.0;
                     if (consistent) {
-                        if (touching && s1 > -(reach + 0.05)) out.cut = true;
-                        double preArm = !onChildSide && child < 0 ? 0.25 : 0.05;
+                        if (touching && s1 > -(reach + HELD_SLACK)) out.cut = true;
+                        double preArm = !onChildSide && child < 0 ? PRE_ARM : HELD_SLACK;
                         if (Math.abs(s1) <= reach + preArm && now.laterallyInside(cx, cy, cz, BRIDGE_SLACK)) out.bridging = true;
                     }
                 }
@@ -734,6 +772,8 @@ public final class IplPieceTracker {
         body.unsyncedContraptions.addAll(body.map.drainDirtyContraptions());
         // Frames matter only while a session can cut the contraption.
         if (body.map.drainMovedFrames() && body.hasSessions()) body.unsyncedFrames = true;
+        Arrays.fill(body.contraptionTotals, 0);
+        IplContraptionMaterial.tally(ship, body.map, body.contraptionTotals);
         if (body.recount.isEmpty()) return;
         LevelPlot plot = ship.getPlot();
         for (long key : body.recount) recount(body, plot, key);
@@ -776,7 +816,7 @@ public final class IplPieceTracker {
 
     /** Whether the native piece holds any block (labelled native, or in a section without labels). */
     private static boolean nativeHasMaterial(Body body, LevelPlot plot) {
-        if (body.totals[IplPieceMap.NATIVE] > 0) return true;
+        if (body.totals[IplPieceMap.NATIVE] > 0 || body.contraptionTotals[IplPieceMap.NATIVE] > 0) return true;
         for (PlotChunkHolder holder : plot.getLoadedChunks()) {
             LevelChunk chunk = holder.getChunk();
             if (chunk == null) continue;
@@ -793,7 +833,7 @@ public final class IplPieceTracker {
 
     /** Blocks of the native piece: labelled native, plus every block of a section without labels. */
     private static int nativeMaterial(Body body, LevelPlot plot) {
-        int sum = body.totals[IplPieceMap.NATIVE];
+        int sum = body.totals[IplPieceMap.NATIVE] + body.contraptionTotals[IplPieceMap.NATIVE];
         for (PlotChunkHolder holder : plot.getLoadedChunks()) {
             LevelChunk chunk = holder.getChunk();
             if (chunk == null) continue;
@@ -812,6 +852,7 @@ public final class IplPieceTracker {
 
     /** Ends session {@code node} with its chained sessions; their labels return to the parent piece. */
     static void endSubtree(Body body, MinecraftServer server, int node, String reason) {
+        IplLagProbe.count(false, "session-end:" + reason, 1);
         int up = body.parent[node];
         StraddleKey key = body.keys[node];
         int[] f = new int[IplPieceMap.MAX_PIECE + 1];
@@ -828,9 +869,19 @@ public final class IplPieceTracker {
     }
 
     // ------------------------------------------------------------------ natives and clients
+    // IplLagProbe (temporary)
+        private static void pushEdges(Body body, ServerSubLevel ship) {
+        long probe = IplLagProbe.now();
+        try {
+            pushEdgesUnprobed(body, ship);
+        } finally {
+            IplLagProbe.span(false, "container/push-natives", probe);
+        }
+    }
+
 
     /** Edges of every live session: plot frame for Java, the parent piece's world frame for the natives. */
-    private static void pushEdges(Body body, ServerSubLevel ship) {
+private static void pushEdgesUnprobed(Body body, ServerSubLevel ship) {
         List<IplPieceMap.Edge> edges = new ArrayList<>(2);
         List<double[]> world = new ArrayList<>(2);
         for (int node = 1; node <= IplPieceMap.MAX_PIECE; node++) {
@@ -873,6 +924,7 @@ public final class IplPieceTracker {
             body.unpushed.addAll(body.map.sectionKeys());
             body.fullPush = false;
         }
+        IplLagProbe.count(false, "native-label-sections", body.unpushed.size());
         for (long key : body.unpushed) {
             IplRapierNatives.setPieceSection(scene, bodyId, SectionPos.x(key), SectionPos.y(key), SectionPos.z(key),
                 body.map.section(key));
@@ -911,6 +963,8 @@ public final class IplPieceTracker {
             && sameEdges(edges, body.syncedEdges)) return;
         CompoundTag payload = body.map.encode(body.fullSync ? null : body.unsynced.toLongArray(),
             body.unsyncedContraptions);
+        IplLagProbe.count(false, body.fullSync ? "labels-full" : "labels-partial", 1);
+        IplLagProbe.count(false, "labels-sections", payload.getList("s", 10).size());
         body.fullSync = false;
         body.unsynced.clear();
         body.unsyncedContraptions.clear();
@@ -944,10 +998,6 @@ public final class IplPieceTracker {
         if (best < 0 || materialRoots != 1) return null;
         Watch watch = body.edgeWatch(best);
         if (watch != null && watch.cutAt(tick)) return null;
-        int root = best;
-        IplPieceMap.Edge entrance = body.map.edge(IplPieceMap.NATIVE, root);
-        if (entrance != null && IplContraptionMaterial.holdsFlip(ship, body.map, node -> body.inSubtree(node, root),
-            entrance.aperture)) return null;
         Portal portal = IplAtlasStraddleSession.sessionPortal(body.keys[best]);
         return portal == null ? null : new FlipChoice(body.keys[best], portal, best);
     }
@@ -994,6 +1044,7 @@ public final class IplPieceTracker {
         body.watches.clear();
         body.counts.clear();
         Arrays.fill(body.totals, 0);
+        Arrays.fill(body.contraptionTotals, 0);
         body.movedAt.clear();
         body.contraptionMovedAt.clear();
         body.owner = live;

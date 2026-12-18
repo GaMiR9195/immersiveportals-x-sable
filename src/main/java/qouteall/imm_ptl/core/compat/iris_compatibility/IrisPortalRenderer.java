@@ -270,16 +270,14 @@ public class IrisPortalRenderer extends PortalRenderer {
         CHelper.checkGlError();
     }
 
-    protected void doRenderPortal(Portal portal, Matrix4f modelView) {
+    protected void doRenderPortal(Portal portal, Matrix4f modelView, boolean visible) {
         nextFramePortalRenderingNeeded = true;
 
-        if (!portalRenderingNeeded) {
+        if (!portalRenderingNeeded || !visible) {
             return;
         }
 
-        if (!tryRenderViewAreaInDeferredBufferAndIncreaseStencil(portal, modelView)) {
-            return;
-        }
+        renderViewAreaInDeferredBufferAndIncreaseStencil(portal, modelView);
 
         PortalRendering.pushPortalLayer(portal);
 
@@ -320,10 +318,12 @@ public class IrisPortalRenderer extends PortalRenderer {
         glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
     }
 
-    private boolean tryRenderViewAreaInDeferredBufferAndIncreaseStencil(
-        Portal portal, Matrix4f modelView
-    ) {
-
+    /**
+     * Marks the portal's area in its layer's stencil, depth-tested with the whole view: pixels
+     * where translucent geometry covers the portal keep the view, which shows the portal through
+     * it on its surface ({@link IrisPortalSurface}).
+     */
+    private void renderViewAreaInDeferredBufferAndIncreaseStencil(Portal portal, Matrix4f modelView) {
         int portalLayer = PortalRendering.getPortalLayer();
 
         initStencilForLayer(portalLayer);
@@ -338,20 +338,46 @@ public class IrisPortalRenderer extends PortalRenderer {
         GlStateManager._enablePolygonOffset();
         GlStateManager._polygonOffset(VIEW_AREA_OFFSET_FACTOR, VIEW_AREA_OFFSET_UNITS);
 
-        boolean result = PortalRenderInfo.renderAndDecideVisibility(portal, () -> {
-            ViewAreaRenderer.renderPortalArea(
-                portal, Vec3.ZERO,
-                modelView,
-                RenderSystem.getProjectionMatrix(),
-                true, true, true, true
-            );
-        });
+        ViewAreaRenderer.renderPortalArea(
+            portal, Vec3.ZERO,
+            modelView,
+            RenderSystem.getProjectionMatrix(),
+            true, true, true, true
+        );
 
         GlStateManager._polygonOffset(0, 0);
         GlStateManager._disablePolygonOffset();
         GL11.glDisable(GL_STENCIL_TEST);
+    }
 
-        return result;
+    /**
+     * Whether each portal's world is rendered, from occlusion queries against the view's depth
+     * before translucents: a portal seen through water or glass keeps its world, and with it the
+     * texture of its surface the view shows through them. Without that depth the layer's is used.
+     */
+    private boolean[] decideVisibility(List<Portal> portals, Matrix4f modelView) {
+        boolean[] visible = new boolean[portals.size()];
+        if (!portalRenderingNeeded) return visible;
+        if (!IrisPreTranslucentDepth.bind()) {
+            deferredFbs[PortalRendering.getPortalLayer()].fb.bindWrite(false);
+        }
+        GL11.glDisable(GL_STENCIL_TEST);
+        GlStateManager._enableDepthTest();
+        GlStateManager._enablePolygonOffset();
+        GlStateManager._polygonOffset(VIEW_AREA_OFFSET_FACTOR, VIEW_AREA_OFFSET_UNITS);
+        Matrix4f projection = RenderSystem.getProjectionMatrix();
+        for (int i = 0; i < visible.length; i++) {
+            Portal portal = portals.get(i);
+            visible[i] = PortalRenderInfo.renderAndDecideVisibility(portal, () -> ViewAreaRenderer.renderPortalArea(
+                portal, Vec3.ZERO, modelView, projection, true, false, false, true
+            ));
+        }
+        GlStateManager._polygonOffset(0, 0);
+        GlStateManager._disablePolygonOffset();
+        GlStateManager._colorMask(true, true, true, true);
+        GlStateManager._depthMask(true);
+        client.getMainRenderTarget().bindWrite(false);
+        return visible;
     }
 
     @Override
@@ -371,9 +397,10 @@ public class IrisPortalRenderer extends PortalRenderer {
 
     protected void renderPortals(Matrix4f modelView) {
         List<Portal> portalsToRender = getPortalsToRender(modelView);
+        boolean[] visible = decideVisibility(portalsToRender, modelView);
 
-        for (Portal portal : portalsToRender) {
-            doRenderPortal(portal, modelView);
+        for (int i = 0; i < portalsToRender.size(); i++) {
+            doRenderPortal(portalsToRender.get(i), modelView, visible[i]);
         }
     }
 }

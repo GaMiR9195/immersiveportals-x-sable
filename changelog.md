@@ -18,9 +18,11 @@ portals by their rendered geometry, particles fly through portals, and every cam
     (`IplPieceMap.contraptionLabels`, by contraption UUID and local block position), and follow the
     voxels' rules: a block changes piece only when its centre passes the portal rectangle, and only a
     block on its piece's side of the plane, inside the rectangle, is cut by it, so a block that goes
-    around the frame stays whole on its side. Crossings are swept together with the voxels' ones at
-    every physics sample, in time order, at the pose the natives hold the contraption in
-    (`IplContraptionMaterial`, Sable moves it per substep between two ticks). Each contraption keeps
+    around the frame stays whole on its side. Crossings are swept like the voxels': the aperture is taken into the
+    contraption's own block frame, where its blocks stand still, and swept past them in short turns
+    (`IplContraptionShape.sweep`), at every physics sample, in time order with the voxels' crossings,
+    at the pose the natives hold the contraption in (`IplContraptionMaterial`, Sable moves it per
+    substep between two ticks). Each contraption keeps
     the frame it stood in when its labels were made (`IplPieceMap.contraptionFrame`, synced with the
     labels): until the next labels, physics, entity collision and rendering carry every block through
     the openings it passed since (`IplContraptionShape.split`), a turning part along its arc, not the chord
@@ -34,15 +36,14 @@ portals by their rendered geometry, particles fly through portals, and every cam
     aliasing, and each collider keeps only the contacts of the blocks in its piece (`hooks.rs`,
     `IplPieces::classify_mounted`), ignoring terrain, sub-voxel shapes and bodies occluded behind an
     entrance or exit opening while keeping portal frames solid.
-  - Sessions: a contraption block approaching or crossing an opening from the front pre-arms and holds
-    the session (`IplContraptionShape.entering`, `held`), translating and turning contraptions alike;
-    the swept volume never opens one. A session stays open while a
-    contraption block is in its piece, or while a contraption touches or can swing into its opening
-    (one edge, never further), so a same-dimension portal pair cannot stack sessions. A contraption
-    ends its crossing in its ship's flip, which waits for it like for the ship's voxels: for blocks
-    that have not passed the portal plane yet and for blocks that passed but still lie across the
-    opening, so none is cut off or left inside the terrain behind the exit; a block that went past
-    the plane beside the frame keeps nobody waiting. Destination terrain is pre-warmed and loaded for
+  - Sessions: contraption blocks are material of their piece under the voxels' rules. A block
+    opens its session when it crosses the opening, like a voxel (`IplContraptionMaterial.crossings`); blocks
+    count in every piece's material (`tally`, `IplMaterialSnapshot`), so a session stays open while
+    they lie in its opening or the ship is split across it, settlement repairs, rejoins and collects
+    them with the voxels, and the flip waits for blocks that have not passed the plane yet and for
+    blocks still lying across the opening, so none is cut off or left inside the terrain behind the
+    exit; a block that went past the plane beside the frame keeps nobody waiting. Labels of a
+    contraption gone from the ship are dropped. Destination terrain is pre-warmed and loaded for
     physics under the whole reach of approaching and crossing contraptions.
   - Entities: Create's contraption collision runs once per piece, at the piece's pose, against the
     entities of the piece's level and the blocks of that piece only; a block lying across the
@@ -60,7 +61,13 @@ portals by their rendered geometry, particles fly through portals, and every cam
     once, a moved contraption starts at rest at its angle, mobs riding them move with them, and the
     ship's ghost on the client keeps its contraptions until the moved ship takes over, once their copies
     have arrived with their structure (`contraptionsArrived`); the moved ship shows
-    them only then, like its blocks (`IplParentDimSync.keepWithGhost`).
+    them only then, like its blocks (`IplParentDimSync.keepWithGhost`). Create's renderer draws the copies
+    until Flywheel has drawn their visual once (one frame of both, never one of neither); a kept
+    contraption whose controller is gone keeps turning at its last rate until the hand-over
+    (`KeptContraptionTickMixin`), and one that vanished early lets its copy show at once. A moved
+    contraption joins the successor's plot and physics at once, not at its first tick: the
+    successor's first step has the contraption's collider and mass, so a dragged or driven ship
+    keeps its speed through the exit (`IplPlotEntityTransit.joinBodyNow`).
   - Performance: the per-tick portal lookup of every ship bounds its contraptions by a cached
     radius around their anchor instead of walking their blocks (`IplContraptionKind.reach`); a
     contraption's blocks are placed once per pose it takes, only for ships near a portal.
@@ -99,6 +106,40 @@ portals by their rendered geometry, particles fly through portals, and every cam
 
 ### Fixed
 
+- **Shaders: wrong biome, fog and light with the camera beyond a portal.** With the third-person or
+  first-person camera carried through a portal before the player, uniforms derived from the player
+  (biome, eye brightness, sky color) were read at the player's own place; they now follow the
+  camera's view, also in portal views inside it (`IrisViewSpace`, `CrossPortalViewRendering`).
+- **Shaders: view bobbing applied twice.** Iris moves the bobbing into the model-view and evaluates it
+  in every view, on top of the eye move and tilt the views already had: portal views drifted from the
+  view around them. The model-view now keeps the frame's tilt only (`ViewBobbing.toShaderModelView`).
+- **Shaders: portals seen through water or stained glass stopped rendering.** Portal visibility is
+  tested against the depth before translucents (`IrisPreTranslucentDepth`); the portal surface keeps
+  showing the world through them.
+- **Portal particles through portals.** The purple swirls of a nether portal no longer die at the
+  surface of the portal standing in it: at the end of its path a swirl heading into the opening (also
+  one Immersive Portals spawns right on the portal plane) is continued in the same tick by an ordinary
+  moving particle with the same look, positions and velocity (`FreeSwirlParticle`), so it goes through
+  like any other particle, is stopped by the blocks it hits there and, over 2-4 seconds, dissolves to
+  fully transparent before it disappears (`ParticleTeleportation.release`); its rise follows its own up. Swirls of a portal on a sub-level stay at the portal:
+  their path's point was left in the plot while Sable moved the particle into the world
+  (`IplPortalParticlePaths`).
+- **Contraptions after a quick pass through a portal.** A contraption block whose crossing went
+  unseen (beside the frame, or a part pulled or turning faster than a sweep step) kept its old
+  piece: in front of the aperture with the far piece it was drawn behind the exit and held the
+  session open; behind the opening with the near piece it kept the ship from flipping until the
+  ship came back to the portal. At the end of every sample such blocks take the piece they stand
+  in, a block behind the opening only once the block its contraption hangs on is through
+  (`IplContraptionMaterial.settleStrays`).
+- **Physics staff beam near portals.** Portal views report third person while they draw the player
+  from outside; the beam took that for the camera mode and started at the wrong tip. It reads the
+  player's own camera mode; the third-person tip is taken from the player's real view, also when
+  the held model is drawn by its portal recording (`IplStaffFocus`).
+- **Shaders: contraptions blinking after a ship moved to another dimension.** The ghost handed its
+  contraptions over once their copies had arrived; without Flywheel (shader packs) a copy goes
+  through its renderer's own tests and could still be skipped for a moment. The hand-over now also
+  waits (at most half a second) until the copy's renderer takes it in the same frame the ghost
+  draws it (`IplParentDimSync.copiesDrawable`).
 - **Flywheel block-entity parts disappearing on straddled ship projections** (`IplFlywheelFallback`).
   Rotating bearing heads, shafts and other Flywheel-visualized block-entity parts on the projected
   half of a straddled ship vanished once pulled more than ~2 blocks past the portal frame (cross-level
@@ -189,6 +230,11 @@ portals by their rendered geometry, particles fly through portals, and every cam
   only while a portal into it was within 10 blocks of the player: particles there (spawned there or
   gone through a farther portal) stood still and never died. They now always move and age
   (`ClientWorldLoader`).
+- **Freeze with a sub-level resting at a portal.** A body near an opening (for example a tilted one
+  leaned against the frame and turned with the physics staff) opened a portal session before any of
+  it crossed, so the session could be built and torn down every tick, with its far-side image and
+  client sync. The original pre-armed visual lead-in is preserved; each physics sample now uses one
+  observed sweep instead of extra rotational micro-sweeps.
 
 ## [0.6.2]
 

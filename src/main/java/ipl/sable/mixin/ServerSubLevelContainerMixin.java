@@ -1,5 +1,6 @@
 package ipl.sable.mixin;
 
+import ipl.sable.IplLagProbe;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import ipl.sable.IplPerfDiagnostics;
 import ipl.sable.transit.IplTransitController;
@@ -24,14 +25,31 @@ public abstract class ServerSubLevelContainerMixin {
     /** Start of this container's tick, for {@code -Dipl.perfDiagnostics=true} only. */
     @Unique
     private long ipl$tickStart;
+    /** IplLagProbe (temporary). */
+    @Unique
+    private long ipl$probeStart;
 
     @Inject(method = "tick", at = @At("HEAD"), require = 1)
     private void ipl$onContainerTickHead(CallbackInfo ci) {
+        ipl$probeStart = IplLagProbe.now();
         if (IplPerfDiagnostics.ENABLED) ipl$tickStart = System.nanoTime();
     }
 
     @Inject(method = "tick", at = @At("TAIL"), require = 1)
     private void ipl$onContainerTickTail(CallbackInfo ci) {
+        String probeDim = ((ServerSubLevelContainer) (Object) this).getLevel().dimension().location().getPath();
+        long probeTransit = IplLagProbe.now();
+        try {
+            ipl$tail();
+        } finally {
+            IplLagProbe.span(false, "container/transit:" + probeDim, probeTransit);
+            if (ipl$probeStart != 0L) IplLagProbe.span(false, "container:" + probeDim, ipl$probeStart);
+            ipl$probeStart = 0L;
+        }
+    }
+
+    @Unique
+    private void ipl$tail() {
         if (!IplPerfDiagnostics.ENABLED) {
             IplTransitController.onContainerTick((ServerSubLevelContainer) (Object) this);
             return;

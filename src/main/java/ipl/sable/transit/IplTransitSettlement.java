@@ -85,10 +85,4 @@ public final class IplTransitSettlement {
         }
         return best;
     }
-
-    /** Subdivide only observed angular motion; arbitrary linear displacement needs no speed cutoff. */
-    public static int angularSlices(double angle, double radius) {
-        if (!Double.isFinite(angle) || !Double.isFinite(radius)) return 1;
-        return Math.max(1, Math.min(128, (int)Math.ceil(Math.max(angle / Math.toRadians(5), angle*Math.max(1, radius)/0.25))));
-    }
 }

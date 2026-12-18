@@ -1,5 +1,6 @@
 package ipl.sable.client;
 
+import ipl.sable.IplLagProbe;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.ryanhcode.sable.network.client.ClientSableInterpolationState;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
@@ -546,6 +547,7 @@ public final class IplStraddleSessionStore {
 
     /** Applies due payloads at render time, preserving order per body, not blocking other bodies. */
     public static void drainTimed() {
+        IplLagProbe.clientFrame();
         IplSessionTimeline.drain(TIMED, Timed::ship, t -> shown(t.tick()), t -> {
             if (t.labels()) RemoteCallables.applyLabelPayload(t.ship(), t.payload(), t.frame());
             else RemoteCallables.applySnapshot(t.ship(), t.payload(), t.frame());
@@ -599,7 +601,18 @@ public final class IplStraddleSessionStore {
             applyLabelPayload(shipId, labels, coordinateFrame);
         }
 
-        private static void applySnapshot(UUID shipId, CompoundTag sessions, String coordinateFrame) {
+    // IplLagProbe (temporary)
+            private static void applySnapshot(UUID shipId, CompoundTag sessions, String coordinateFrame) {
+        IplLagProbe.count(true, "client-snapshots", 1);
+        long probe = IplLagProbe.now();
+        try {
+            applySnapshotUnprobed(shipId, sessions, coordinateFrame);
+        } finally {
+            IplLagProbe.span(true, "client-apply-snapshot", probe);
+        }
+    }
+
+private static void applySnapshotUnprobed(UUID shipId, CompoundTag sessions, String coordinateFrame) {
             // Broadcasts include untracked bodies; their track-start bootstrap sends the state.
             if (IplClientProjections.findClientSub(shipId) == null) return;
             long frame = Long.parseLong(coordinateFrame);
@@ -613,7 +626,18 @@ public final class IplStraddleSessionStore {
             applySessions(shipId, next);
         }
 
-        private static void applyLabelPayload(UUID shipId, CompoundTag labels, String coordinateFrame) {
+    // IplLagProbe (temporary)
+            private static void applyLabelPayload(UUID shipId, CompoundTag labels, String coordinateFrame) {
+        IplLagProbe.count(true, "client-label-payloads", 1);
+        long probe = IplLagProbe.now();
+        try {
+            applyLabelPayloadUnprobed(shipId, labels, coordinateFrame);
+        } finally {
+            IplLagProbe.span(true, "client-apply-labels", probe);
+        }
+    }
+
+private static void applyLabelPayloadUnprobed(UUID shipId, CompoundTag labels, String coordinateFrame) {
             if (IplClientProjections.findClientSub(shipId) == null) return;
             long frame = Long.parseLong(coordinateFrame);
             long current = IplParentDimSync.frame(shipId);

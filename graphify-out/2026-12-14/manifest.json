@@ -1236,9 +1236,9 @@
     "semantic_hash": "320c4c2747019360ce24380cb1e89ed3"
   },
   "src/main/java/ipl/sable/client/IplParentDimSync.java": {
-    "mtime": 1797197140.9016,
-    "seen": 1797197183.4081533,
-    "ast_hash": "289b9e86a4c4a4d371e47b04e9552dd6",
+    "mtime": 1797266062.597751,
+    "seen": 1797266108.7417867,
+    "ast_hash": "fa495256132abc7d21b53109365023dc",
     "semantic_hash": ""
   },
   "src/main/java/ipl/sable/client/IplPlotChunkRouting.java": {
@@ -1290,16 +1290,16 @@
     "semantic_hash": "74207a60c20596e9ef673e537cc8677f"
   },
   "src/main/java/ipl/sable/client/IplStaffFocus.java": {
-    "mtime": 1796942408.6283116,
-    "seen": 1797005235.6338608,
-    "ast_hash": "105f4711a7583edfb14cd5a544a7a9d7",
-    "semantic_hash": "105f4711a7583edfb14cd5a544a7a9d7"
+    "mtime": 1797269141.3942764,
+    "seen": 1797269197.590585,
+    "ast_hash": "48bb7701e3424debf6f1d085ab11e06e",
+    "semantic_hash": ""
   },
   "src/main/java/ipl/sable/client/IplStaffPortalBeamRenderer.java": {
-    "mtime": 1796942408.5446432,
-    "seen": 1797005235.6338608,
-    "ast_hash": "6634167e47a81cc2716139d07cc15e04",
-    "semantic_hash": "6634167e47a81cc2716139d07cc15e04"
+    "mtime": 1797269141.4045742,
+    "seen": 1797269197.590585,
+    "ast_hash": "d7cc00cb69e001a02508a8093e840c67",
+    "semantic_hash": ""
   },
   "src/main/java/ipl/sable/client/IplStaffPortalBeamStage.java": {
     "mtime": 1796942408.605896,
@@ -2010,10 +2010,10 @@
     "semantic_hash": "1c182ebb48cfc3789e31305eec695f45"
   },
   "src/main/java/ipl/sable/mixin/client/StaffClientHandlerMixin.java": {
-    "mtime": 1796942409.68103,
-    "seen": 1797005235.6348917,
-    "ast_hash": "7238a4caec37cc1a5303db36e13c20bc",
-    "semantic_hash": "7238a4caec37cc1a5303db36e13c20bc"
+    "mtime": 1797269141.414563,
+    "seen": 1797269197.590585,
+    "ast_hash": "80af9cd750835573b2e0df548790e913",
+    "semantic_hash": ""
   },
   "src/main/java/ipl/sable/mixin/client/StaffItemRendererMixin.java": {
     "mtime": 1796942409.859012,
@@ -2088,9 +2088,9 @@
     "semantic_hash": "b9fdacef0351b40aaf1e7502d2c2a954"
   },
   "src/main/java/ipl/sable/render/IplContraptionRender.java": {
-    "mtime": 1797106736.3479416,
-    "seen": 1797180214.2542405,
-    "ast_hash": "7702ca1d5721e4fd748019ae93724af8",
+    "mtime": 1797266062.6067662,
+    "seen": 1797266108.7417867,
+    "ast_hash": "6d4c9b715e285a32b22bfa0cf863ce05",
     "semantic_hash": ""
   },
   "src/main/java/ipl/sable/render/IplContraptionRenderPoses.java": {
@@ -2292,9 +2292,9 @@
     "semantic_hash": "a427b807f1ee5bae6450743ad8a61dd3"
   },
   "src/main/java/ipl/sable/render/route/IplRoutedModel.java": {
-    "mtime": 1797158794.9705365,
-    "seen": 1797180214.2542405,
-    "ast_hash": "bac6a9be2fe07f14f9c048478b39c6ee",
+    "mtime": 1797263990.1798744,
+    "seen": 1797264905.8172843,
+    "ast_hash": "fe0fb7a2b670a1963d6def611d07db70",
     "semantic_hash": ""
   },
   "src/main/java/ipl/sable/transit/IplApertureGrace.java": {
@@ -2334,9 +2334,9 @@
     "semantic_hash": "f6afb34a523c83886c7cda2360f381d8"
   },
   "src/main/java/ipl/sable/transit/IplContraptionMaterial.java": {
-    "mtime": 1797195250.0513928,
-    "seen": 1797195308.21391,
-    "ast_hash": "a5cc62866ab5a783a0f89cb5189f366f",
+    "mtime": 1797269141.3419142,
+    "seen": 1797269197.590585,
+    "ast_hash": "f18530e3abb8525c1fb0a77eb53ba8e5",
     "semantic_hash": ""
   },
   "src/main/java/ipl/sable/transit/IplContraptionShape.java": {
@@ -2388,9 +2388,9 @@
     "semantic_hash": ""
   },
   "src/main/java/ipl/sable/transit/IplPieceTracker.java": {
-    "mtime": 1797158938.9266846,
-    "seen": 1797180214.2542405,
-    "ast_hash": "c2ddd20ad19cf9bfe023f3532109bfd0",
+    "mtime": 1797269141.3527198,
+    "seen": 1797269197.590585,
+    "ast_hash": "4e6e7a7ef8375580219259de0abbd602",
     "semantic_hash": ""
   },
   "src/main/java/ipl/sable/transit/IplPlotEntityTransit.java": {
@@ -2838,10 +2838,10 @@
     "semantic_hash": "0f025a477322a873408279438fd3abf1"
   },
   "src/main/java/qouteall/imm_ptl/core/compat/iris_compatibility/IrisPortalRenderer.java": {
-    "mtime": 1796942412.2457,
-    "seen": 1797005235.6348917,
-    "ast_hash": "33ccdcdada3012f2eeca92df7a835302",
-    "semantic_hash": "33ccdcdada3012f2eeca92df7a835302"
+    "mtime": 1797264713.4741793,
+    "seen": 1797264905.8172843,
+    "ast_hash": "52c769633b9687a4df924b05a1f546a7",
+    "semantic_hash": ""
   },
   "src/main/java/qouteall/imm_ptl/core/compat/iris_compatibility/IrisPortalSurface.java": {
     "mtime": 1796942412.2689948,
@@ -2856,10 +2856,10 @@
     "semantic_hash": "1fa174b2a62547bb4008067244de7cf4"
   },
   "src/main/java/qouteall/imm_ptl/core/compat/iris_compatibility/IrisViewSpace.java": {
-    "mtime": 1796942412.1613655,
-    "seen": 1797005235.6348917,
-    "ast_hash": "1661c7ba51050f01b04ef41645ac1313",
-    "semantic_hash": "1661c7ba51050f01b04ef41645ac1313"
+    "mtime": 1797264434.2714553,
+    "seen": 1797264905.8172843,
+    "ast_hash": "3b1858d91ae056c482ed54013644191e",
+    "semantic_hash": ""
   },
   "src/main/java/qouteall/imm_ptl/core/compat/iris_compatibility/ShadowMapSwapper.java": {
     "mtime": 1796942412.184895,
@@ -3480,10 +3480,10 @@
     "semantic_hash": "d4dc84ba6610850c4cf79c28666b1860"
   },
   "src/main/java/qouteall/imm_ptl/core/mixin/client/particle/IEParticle.java": {
-    "mtime": 1796942413.9719114,
-    "seen": 1797005235.6348917,
-    "ast_hash": "96926517ae3cbd5215fcdca8c2e9d88b",
-    "semantic_hash": "96926517ae3cbd5215fcdca8c2e9d88b"
+    "mtime": 1797266062.577783,
+    "seen": 1797266108.7425854,
+    "ast_hash": "e9c9dc342b9a227813b6e0e9b9e76f70",
+    "semantic_hash": ""
   },
   "src/main/java/qouteall/imm_ptl/core/mixin/client/particle/MixinParticle.java": {
     "mtime": 1796942413.983029,
@@ -3552,9 +3552,9 @@
     "semantic_hash": "56c41bbe42f5267ef9a82c60d3d53e89"
   },
   "src/main/java/qouteall/imm_ptl/core/mixin/client/render/MixinGameRenderer.java": {
-    "mtime": 1797196977.0556486,
-    "seen": 1797197183.4091742,
-    "ast_hash": "6835b8a70dac1be1f485b49c0f89f742",
+    "mtime": 1797264868.1184711,
+    "seen": 1797264905.8172843,
+    "ast_hash": "c01193ecd42d96ee1d3ecd0a8a4c0448",
     "semantic_hash": ""
   },
   "src/main/java/qouteall/imm_ptl/core/mixin/client/render/MixinGlStateManager.java": {
@@ -3564,9 +3564,9 @@
     "semantic_hash": "bdcaf2bed898c95aadc13145551982e7"
   },
   "src/main/java/qouteall/imm_ptl/core/mixin/client/render/MixinLevelRenderer.java": {
-    "mtime": 1797159062.045118,
-    "seen": 1797180214.2552383,
-    "ast_hash": "2420def7e4c92bebdaafd931dc5f6aff",
+    "mtime": 1797264088.0186462,
+    "seen": 1797264905.8172843,
+    "ast_hash": "ac4d83e0bc33c95a159e57884b73e47f",
     "semantic_hash": ""
   },
   "src/main/java/qouteall/imm_ptl/core/mixin/client/render/MixinLevelRenderer_BeforeIris.java": {
@@ -4776,9 +4776,9 @@
     "semantic_hash": ""
   },
   "src/main/java/qouteall/imm_ptl/core/render/CrossPortalViewRendering.java": {
-    "mtime": 1797199490.263183,
-    "seen": 1797199550.8320198,
-    "ast_hash": "795cbed1350940c19af7cc0f3d22e97f",
+    "mtime": 1797264434.259949,
+    "seen": 1797264905.8182807,
+    "ast_hash": "958a788540fcc5d3f75ce36ca62bef44",
     "semantic_hash": ""
   },
   "src/main/java/qouteall/imm_ptl/core/render/ForceMainThreadRebuild.java": {
@@ -5040,10 +5040,10 @@
     "semantic_hash": "cb15c1d3d084a04d165a8ae8aed215ea"
   },
   "src/main/java/qouteall/imm_ptl/core/teleportation/ParticleTeleportation.java": {
-    "mtime": 1796942418.6481218,
-    "seen": 1797005235.6358886,
-    "ast_hash": "600d552f9c43cbd3a8cc81b62cc8a9ea",
-    "semantic_hash": "600d552f9c43cbd3a8cc81b62cc8a9ea"
+    "mtime": 1797269141.3636951,
+    "seen": 1797269197.5925996,
+    "ast_hash": "26e0613e51f7d6a81746f20e2382f800",
+    "semantic_hash": ""
   },
   "src/main/java/qouteall/imm_ptl/core/teleportation/ServerTeleportationManager.java": {
     "mtime": 1796942418.660442,
@@ -5892,10 +5892,10 @@
     "semantic_hash": "6b72232a942f36c445d1220776542134"
   },
   "src/main/resources/imm_ptl.mixins.json": {
-    "mtime": 1796942421.017652,
-    "seen": 1797005235.6358886,
-    "ast_hash": "b65ab0ce5f2dd092d2129b7b6ef36988",
-    "semantic_hash": "b65ab0ce5f2dd092d2129b7b6ef36988"
+    "mtime": 1797264615.3577385,
+    "seen": 1797264905.8182807,
+    "ast_hash": "082073d766c1d1c7387164ca7bb4b7ea",
+    "semantic_hash": ""
   },
   "src/main/resources/imm_ptl_compat.mixins.json": {
     "mtime": 1796942421.054358,
@@ -5916,10 +5916,10 @@
     "semantic_hash": "d2e84f403312943296fbb4372b2c6c2f"
   },
   "src/main/resources/ipl_sable.mixins.json": {
-    "mtime": 1796942420.9608293,
-    "seen": 1797005235.6358886,
-    "ast_hash": "4c47114cd66c6370323f538166e2f265",
-    "semantic_hash": "4c47114cd66c6370323f538166e2f265"
+    "mtime": 1797269141.384891,
+    "seen": 1797269197.5931416,
+    "ast_hash": "2d343b256cb2cb7cbc60f9678b26b273",
+    "semantic_hash": ""
   },
   "src/main/resources/q_misc_util.mixins.json": {
     "mtime": 1796942421.0412927,
@@ -6144,9 +6144,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797198569.0972066,
-    "seen": 1797198608.5720832,
-    "ast_hash": "50d182a5ffb4b45cb0799392e22dbe0d",
+    "mtime": 1797264843.828886,
+    "seen": 1797264905.8182807,
+    "ast_hash": "797fe1092a24e61ffa55e1ff7c9adac4",
     "semantic_hash": ""
   },
   "README060NEW.md": {
@@ -6156,9 +6156,9 @@
     "semantic_hash": "e5759b0b98bc8eb23485073b30465872"
   },
   "changelog.md": {
-    "mtime": 1797199518.6805751,
-    "seen": 1797199550.8330383,
-    "ast_hash": "84cd948178535c91ec8517c25c08e079",
+    "mtime": 1797269156.2351756,
+    "seen": 1797269197.5931416,
+    "ast_hash": "56a87587746d95d9009654b009d6e8eb",
     "semantic_hash": ""
   },
   "docs/HOWEVERYTHINGWORKS.md": {
@@ -6354,9 +6354,9 @@
     "semantic_hash": ""
   },
   "src/main/java/ipl/sable/render/route/IplEntityPortalModels.java": {
-    "mtime": 1797159154.22989,
-    "seen": 1797180214.2542405,
-    "ast_hash": "28aecdf1342e44050f302d1ae400663e",
+    "mtime": 1797264078.0548594,
+    "seen": 1797264905.8172843,
+    "ast_hash": "150435f4765bb4c7bd6d55c87c312c64",
     "semantic_hash": ""
   },
   "src/main/java/ipl/sable/render/route/IplEntitySableBridge.java": {
@@ -6372,9 +6372,33 @@
     "semantic_hash": ""
   },
   "src/main/java/qouteall/imm_ptl/core/render/ViewBobbing.java": {
-    "mtime": 1797196910.7792025,
-    "seen": 1797197183.4101784,
-    "ast_hash": "4db0b752676426bf9cb91eae5a462a35",
+    "mtime": 1797264414.6155927,
+    "seen": 1797264905.8182807,
+    "ast_hash": "0626dbe33544fdb7fb6ceb536ee211ec",
+    "semantic_hash": ""
+  },
+  "src/main/java/qouteall/imm_ptl/core/compat/iris_compatibility/IrisPreTranslucentDepth.java": {
+    "mtime": 1797264713.464888,
+    "seen": 1797264905.8172843,
+    "ast_hash": "0a489a2ceefd551de14ecddbfab2d893",
+    "semantic_hash": ""
+  },
+  "src/main/java/qouteall/imm_ptl/core/mixin/client/particle/IEPortalParticle.java": {
+    "mtime": 1797264615.347487,
+    "seen": 1797264905.8172843,
+    "ast_hash": "958f6586fd998264ba385f311b7331b7",
+    "semantic_hash": ""
+  },
+  "src/main/java/ipl/sable/client/IplPortalParticlePaths.java": {
+    "mtime": 1797266062.5667207,
+    "seen": 1797266108.7417867,
+    "ast_hash": "174ba1c81d0531d0786804a8448a395b",
+    "semantic_hash": ""
+  },
+  "src/main/java/ipl/sable/mixin/client/OptionsCameraTypeAccessor.java": {
+    "mtime": 1797269141.3736124,
+    "seen": 1797269197.590585,
+    "ast_hash": "584753a8131d82fd199fa737f7f7e681",
     "semantic_hash": ""
   }
 }

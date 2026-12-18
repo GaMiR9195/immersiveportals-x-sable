@@ -36,6 +36,7 @@ import qouteall.imm_ptl.core.ducks.IEWorldRenderer;
 import qouteall.imm_ptl.core.portal.Mirror;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.render.CrossPortalEntityRenderer;
+import qouteall.imm_ptl.core.render.FrontClipping;
 import qouteall.imm_ptl.core.render.context_management.PortalRendering;
 import qouteall.imm_ptl.core.render.context_management.RenderStates;
 
@@ -59,6 +60,10 @@ import java.util.function.Predicate;
  * space, measures their actual rendered vertex extent, and cuts primitives across finite portal
  * openings via {@link IplRouteSolver} and {@link IplRoutedModel}. Custom animations (EMF, ETF,
  * GeckoLib, PlayerAnimator) execute once per frame with zero lag across all portal passes.
+ *
+ * <p>The first-person player is drawn in its own view only when a mod asks for its body there
+ * (first-person body mods): that draw is recorded and routed like any model, so the body passes
+ * portals as seen from the eyes, while views from outside keep the third-person model.
  */
 @OnlyIn(Dist.CLIENT)
 public final class IplEntityPortalModels {
@@ -72,6 +77,18 @@ public final class IplEntityPortalModels {
 	private static final double RELEASE_MARGIN = 2.0;
 	private static final double ANIMATION_SLACK = 0.6;
 	private static final long RETRY_FRAMES = 600L;
+
+	/** Draws an entity relative to a camera point into a buffer source. */
+	@FunctionalInterface
+	public interface EntityDraw {
+		void draw(double cameraX, double cameraY, double cameraZ, MultiBufferSource buffers);
+	}
+
+	/** How a frame of the first-person player shows it in the pass being drawn. */
+	private enum SelfView { HIDDEN, EYES, OUTSIDE }
+
+	/** A model of an entry and the frames of it a pass draws (all when null). */
+	private record Drawn(IplRoutedModel model, @Nullable Predicate<IplRouteFrame> filter) {}
 
 	private static final class Pass {
 		final ClientLevel level;
@@ -95,6 +112,8 @@ public final class IplEntityPortalModels {
 		final double motionLead;
 		final boolean firstPersonSelf;
 		@Nullable Entry entry;
+		/** The first-person body a mod drew in the player's view this frame. */
+		@Nullable IplRoutedModel body;
 		boolean evaluated;
 
 		Candidate(Entity entity, ClientLevel level, Vector3d anchorPoint, AABB playerBox,
@@ -125,9 +144,13 @@ public final class IplEntityPortalModels {
 	private static final List<Candidate> CANDIDATES = new ArrayList<>();
 	private static final Map<Entity, Candidate> BY_ENTITY = new IdentityHashMap<>();
 	private static final Map<Entity, IplRouteMemory> MEMORY = new WeakHashMap<>();
+	private static final Map<Entity, IplRouteMemory> BODY_MEMORY = new WeakHashMap<>();
 	private static final Map<Entity, Long> UNROUTABLE = new WeakHashMap<>();
 	private static final Set<EntityType<?>> LOGGED_FAILURES = new HashSet<>();
 	private static int captureDepth;
+	/** Origin the model being recorded is drawn around (its camera position), null outside recording. */
+	@Nullable
+	private static Vec3 captureOrigin;
 	private static long frameEpoch;
 	private static long candidatesEpoch = Long.MIN_VALUE;
 	private static int expectedFrameIndex = Integer.MIN_VALUE;
@@ -138,11 +161,17 @@ public final class IplEntityPortalModels {
 		return captureDepth > 0;
 	}
 
+	@Nullable
+	public static Vec3 captureOrigin() {
+		return captureOrigin;
+	}
+
 	public static void cleanUp() {
 		PASSES.clear();
 		CANDIDATES.clear();
 		BY_ENTITY.clear();
 		MEMORY.clear();
+		BODY_MEMORY.clear();
 		UNROUTABLE.clear();
 		candidatesEpoch = Long.MIN_VALUE;
 		expectedFrameIndex = Integer.MIN_VALUE;
@@ -178,8 +207,9 @@ public final class IplEntityPortalModels {
 	 * direct rendering when unrouted.
 	 */
 	public static void renderInLevelPass(
-		Entity entity, float partialTick, PoseStack poseStack, MultiBufferSource buffers, Runnable originalDraw
+		Entity entity, float partialTick, PoseStack poseStack, MultiBufferSource buffers, Vec3 camera, EntityDraw draw
 	) {
+		Runnable originalDraw = () -> draw.draw(camera.x, camera.y, camera.z, buffers);
 		if (captureDepth > 0 || !isEnabled() || IrisInterface.invoker.isRenderingShadowMap()) {
 			originalDraw.run();
 			return;
@@ -204,6 +234,11 @@ public final class IplEntityPortalModels {
 			CrossPortalEntityRenderer.beforeRenderingEntity(entity, poseStack);
 			originalDraw.run();
 			CrossPortalEntityRenderer.afterRenderingEntity(entity);
+			return;
+		}
+		if (candidate.firstPersonSelf && !PortalRendering.isRendering()) {
+			// Vanilla never draws the first-person player in its own view: a body mod asked for it.
+			if (pass.written.add(entity)) drawFirstPersonBody(candidate, pass, buffers, draw);
 			return;
 		}
 		if (pass.written.add(entity)) {
@@ -250,6 +285,42 @@ public final class IplEntityPortalModels {
 				buffers.endBatch();
 			}
 		}
+		drawSeams(pass, buffers);
+	}
+
+	/**
+	 * In a portal pass, the parts of routed models right in front of the opening the pass looks
+	 * out of ({@link IplRoutedModel#seams}), drawn without the pass's front clip.
+	 */
+	private static void drawSeams(Pass pass, MultiBufferSource.BufferSource buffers) {
+		if (!PortalRendering.isRendering()) return;
+		List<Runnable> draws = null;
+		for (int i = 0, n = CANDIDATES.size(); i < n; i++) {
+			Candidate c = CANDIDATES.get(i);
+			Entry entry = c.entry;
+			if (entry == null || entry.fallbackDirect || !pass.written.contains(c.entity)) continue;
+			for (Drawn d : drawnModels(pass, entry)) {
+				List<IplRoutedModel.Seam> seams = d.model.seams(pass.level, d.filter);
+				if (seams.isEmpty()) continue;
+				if (draws == null) draws = new ArrayList<>(2);
+				draws.add(() -> d.model.emitSeams(seams, buffers, pass.camera));
+			}
+		}
+		if (draws == null) return;
+		List<Runnable> seamDraws = draws;
+		// The clip applies when the buffers are flushed.
+		buffers.endBatch();
+		FrontClipping.withoutPassClip(() -> {
+			for (Runnable draw : seamDraws) {
+				IrisInterface.invoker.startEntityGroup(buffers);
+				try {
+					draw.run();
+				} finally {
+					IrisInterface.invoker.endEntityGroup(buffers);
+				}
+			}
+			buffers.endBatch();
+		});
 	}
 
 	/** Entities requiring legacy clip-plane projection fallback because their renderer bypassed buffers. */
@@ -517,6 +588,7 @@ public final class IplEntityPortalModels {
 		Vec3 savedLastTickPos = restoreLocalPlayerPos ? McHelper.lastTickPosOf(entity) : null;
 
 		captureDepth++;
+		captureOrigin = new Vec3(origin.x, origin.y, origin.z);
 		EntityCullingCompat.beginForeignView();
 		if (candidate.firstPersonSelf) CrossPortalEntityRenderer.beginDrawFromOutside();
 		try {
@@ -543,7 +615,37 @@ public final class IplEntityPortalModels {
 			if (candidate.firstPersonSelf) CrossPortalEntityRenderer.endDrawFromOutside();
 			EntityCullingCompat.endForeignView();
 			captureDepth--;
+			if (captureDepth == 0) captureOrigin = null;
 		}
+	}
+
+	/**
+	 * Records the first-person body a mod draws in the player's view, routes it, and writes its part
+	 * in this view; portal passes of the frame draw the rest from the eyes ({@link #drawnModels}).
+	 */
+	private static void drawFirstPersonBody(Candidate candidate, Pass pass, MultiBufferSource buffers, EntityDraw draw) {
+		Entity entity = candidate.entity;
+		IplRouteMemory mem = BODY_MEMORY.computeIfAbsent(entity, ignored -> new IplRouteMemory());
+		mem.frame = frameEpoch;
+		IplModelRecorder recorder = mem.recorder;
+		Vector3d origin = candidate.anchorPoint;
+		recorder.reset(origin);
+		captureDepth++;
+		captureOrigin = new Vec3(origin.x, origin.y, origin.z);
+		try {
+			IplEntitySableBridge.runInNativeContext(candidate.level, () -> draw.draw(origin.x, origin.y, origin.z, recorder));
+		} catch (RuntimeException e) {
+			if (LOGGED_FAILURES.add(entity.getType())) {
+				LOG.warn("First-person body capture failed for {}", entity.getType(), e);
+			}
+			return;
+		} finally {
+			captureDepth--;
+			if (captureDepth == 0) captureOrigin = null;
+		}
+		IplRouteFrame anchorFrame = IplEntitySableBridge.anchorFrame(entity, candidate.level);
+		candidate.body = IplRoutedModel.route(recorder, candidate.level, origin, anchorFrame, mem);
+		candidate.body.emit(pass.level, buffers, pass.camera);
 	}
 
 	@Nullable
@@ -584,57 +686,57 @@ public final class IplEntityPortalModels {
 	}
 
 	private static boolean emitEntry(Pass pass, Entry entry, MultiBufferSource buffers) {
-		Candidate c = entry.candidate;
-		IplRoutedModel model = entry.model;
-		if (!model.drawsIn(pass.level)) return false;
-
-		Predicate<IplRouteFrame> filter = null;
-		if (c.firstPersonSelf) {
-			// In first person, never draw the player's own 3rd-person model or held-item extension in
-			// the main pass or right in front of the player's own virtual portal camera; only draw
-			// when viewing oneself from outside (an external portal view or mirror reflection).
-			if (!PortalRendering.isRendering()) return false;
-			Portal renderingPortal = PortalRendering.getRenderingPortal();
-			if (!renderingPortal.getDoRenderPlayer()) return false;
-			if (renderingPortal instanceof Mirror) {
-				Vec3 eye = new Vec3(c.anchorPoint.x, c.anchorPoint.y, c.anchorPoint.z);
-				if (renderingPortal.getDistanceToNearestPointInPortal(eye) < c.entity.getBbWidth() * 0.8) {
-					return false;
-				}
-			}
-			filter = f -> shouldEmitFirstPersonSelfFrame(c, pass, f);
-			boolean anyAllowed = false;
-			for (IplRouteFrame f : model.frames()) {
-				if (f.level == pass.level && filter.test(f)) {
-					anyAllowed = true;
-					break;
-				}
-			}
-			if (!anyAllowed) return false;
+		boolean wrote = false;
+		for (Drawn d : drawnModels(pass, entry)) {
+			if (!d.model.drawsIn(pass.level, d.filter)) continue;
+			AABB bounds = d.model.boundsIn(pass.level);
+			if (bounds != null && !IplEntitySableBridge.inPassFrustum(bounds)) continue;
+			EntityCullingCompat.onEntityRendered(entry.candidate.entity);
+			d.model.emitFiltered(pass.level, buffers, pass.camera, d.filter);
+			wrote = true;
 		}
-
-		AABB bounds = model.boundsIn(pass.level);
-		if (bounds != null && !IplEntitySableBridge.inPassFrustum(bounds)) {
-			return false;
-		}
-		EntityCullingCompat.onEntityRendered(c.entity);
-		model.emitFiltered(pass.level, buffers, pass.camera, filter);
-		return true;
+		return wrote;
 	}
 
-	private static boolean shouldEmitFirstPersonSelfFrame(Candidate c, Pass pass, IplRouteFrame frame) {
-		for (IplRouteFrame p = frame; p != null; p = p.parent) {
-			if (p.entry != null && !p.entry.portal.getDoRenderPlayer()) return false;
+	/**
+	 * The models of {@code entry} the pass draws. The first-person player shows its third-person
+	 * model only in frames seen from outside (external portal views, mirrors), never in the
+	 * player's own view or right in front of its portal camera; frames seen from the eyes show the
+	 * body a mod drew this frame, if any.
+	 */
+	private static List<Drawn> drawnModels(Pass pass, Entry entry) {
+		Candidate c = entry.candidate;
+		if (!c.firstPersonSelf) return List.of(new Drawn(entry.model, null));
+		if (!PortalRendering.isRendering()) return List.of();
+		Portal renderingPortal = PortalRendering.getRenderingPortal();
+		if (!renderingPortal.getDoRenderPlayer()) return List.of();
+		List<Drawn> out = new ArrayList<>(2);
+		if (!closeToMirror(c, renderingPortal)) {
+			out.add(new Drawn(entry.model, f -> selfView(c, pass, f) == SelfView.OUTSIDE));
 		}
-		if (PortalRendering.isRenderingOddNumberOfMirrors()) return true;
+		if (c.body != null) out.add(new Drawn(c.body, f -> selfView(c, pass, f) == SelfView.EYES));
+		return out;
+	}
+
+	private static boolean closeToMirror(Candidate c, Portal portal) {
+		if (!(portal instanceof Mirror)) return false;
+		Vec3 eye = new Vec3(c.anchorPoint.x, c.anchorPoint.y, c.anchorPoint.z);
+		return portal.getDistanceToNearestPointInPortal(eye) < c.entity.getBbWidth() * 0.8;
+	}
+
+	private static SelfView selfView(Candidate c, Pass pass, IplRouteFrame frame) {
+		for (IplRouteFrame p = frame; p != null; p = p.parent) {
+			if (p.entry != null && !p.entry.portal.getDoRenderPlayer()) return SelfView.HIDDEN;
+		}
+		if (PortalRendering.isRenderingOddNumberOfMirrors()) return SelfView.OUTSIDE;
 		Vector3d mappedEye = frame.toLevel.transformPosition(new Vector3d(c.anchorPoint));
 		double scale = linearScaleOf(frame.toLevel);
 		double valve = Math.max(1.0, (0.65 + c.motionLead) * scale);
 		if (mappedEye.distanceSquared(pass.camera.x, pass.camera.y, pass.camera.z) < valve * valve) {
-			return false;
+			return SelfView.EYES;
 		}
 		AABB mappedBox = IplPortalModel.transform(c.playerBox, frame.toLevel).inflate(0.15 * scale);
-		return !mappedBox.contains(pass.camera);
+		return mappedBox.contains(pass.camera) ? SelfView.EYES : SelfView.OUTSIDE;
 	}
 
 	private static double linearScaleOf(Matrix4d m) {

@@ -185,6 +185,9 @@ public final class IplShipFlip {
             seedMassBaseline(ship, moved, slotDeltaX, slotDeltaZ);
             IplTransitOps.copyPlotBlocks(ship.getPlot(), moved.getPlot(), sourceLevel, destination);
             IplPlotEntityTransit.moveAll(ship, moved, sourceLevel, destination);
+            // Mass with the contraptions again (the seeded baseline): the velocity below applies
+            // at the source's centre of mass, and the first step moves the whole body.
+            moved.updateMergedMassData(1.0f);
             if (mappedLin.lengthSqr() > 1e-12 || mappedAng.lengthSqr() > 1e-12) {
                 destContainer.physicsSystem().getPipeline().addLinearAndAngularVelocity(moved,
                     new Vector3d(mappedLin.x, mappedLin.y, mappedLin.z),

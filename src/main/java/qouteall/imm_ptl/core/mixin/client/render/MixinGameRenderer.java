@@ -1,5 +1,7 @@
 package qouteall.imm_ptl.core.mixin.client.render;
 
+import qouteall.imm_ptl.core.compat.iris_compatibility.IrisInterface;
+
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -218,7 +220,8 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
         )
     )
     private void ip_shareHurtTilt(GameRenderer instance, PoseStack poseStack, float partialTick, Operation<Void> original) {
-        if (FrameCameraInputs.isFrameView()) {
+        // With shader packs the projection stays clean, the tilt goes into the model-view.
+        if (FrameCameraInputs.isFrameView() && !IrisInterface.invoker.isShaders()) {
             ViewBobbing.applyTilt(poseStack);
         }
         else {
@@ -364,6 +367,9 @@ public abstract class MixinGameRenderer implements IEGameRenderer {
         Matrix4f instance, Quaternionfc quat, Operation<Matrix4f> original
     ) {
         Matrix4f r = original.call(instance, quat);
+        if (FrameCameraInputs.isFrameView() && IrisInterface.invoker.isShaders()) {
+            ViewBobbing.toShaderModelView(r);
+        }
         return TransformationManager.processTransformation(mainCamera, r);
     }
     

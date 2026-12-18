@@ -95,6 +95,8 @@ public final class IplFlywheelFallback {
     private static final Set<Entity> VETOED_ENTITIES = ConcurrentHashMap.newKeySet();
     private static final Set<Entity> RETURNING_ENTITIES = Collections.newSetFromMap(new WeakHashMap<>());
     private static final Map<Entity, Long> ENTITY_LAST_WANTED = new WeakHashMap<>();
+    /** Returning contraptions whose visual Flywheel already has: their renderer's last frame. */
+    private static final Set<Entity> RETURNED = Collections.newSetFromMap(new WeakHashMap<>());
     /**
      * Contraptions refused while their structure had not arrived. A contraption entering a level
      * other than the player's gets its structure after it joins: nothing queued it again, so it
@@ -174,9 +176,17 @@ public final class IplFlywheelFallback {
                 }
             }
         }
-        RETURNING_ENTITIES.removeIf(entity -> entity.isRemoved() || IplContraptions.isHollow(entity)
-            || entity.level() == level && record.containsKey(entity));
-        for (Entity entity : RETURNING_ENTITIES) if (entity.level() == level) visuals.queueAdd(entity);
+        // A visual found in the record draws its first frame after this flush: the renderer draws
+        // it once more, so the hand-back never leaves a frame without the contraption.
+        RETURNING_ENTITIES.removeIf(entity -> {
+            if (entity.isRemoved() || IplContraptions.isHollow(entity)) return true;
+            if (entity.level() != level || !record.containsKey(entity)) return false;
+            return !RETURNED.add(entity);
+        });
+        RETURNED.retainAll(RETURNING_ENTITIES);
+        for (Entity entity : RETURNING_ENTITIES) {
+            if (entity.level() == level && !record.containsKey(entity)) visuals.queueAdd(entity);
+        }
     }
 
     /** Block entities of the level's bodies that their renderers must draw. */

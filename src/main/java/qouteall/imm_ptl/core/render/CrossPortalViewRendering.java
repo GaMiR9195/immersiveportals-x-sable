@@ -35,8 +35,15 @@ public class CrossPortalViewRendering {
     private static long viewFrame = Long.MIN_VALUE;
     @Nullable private static Entity viewEntity;
     @Nullable private static CrossPortalCamera view;
+    /** The portals the view being rendered lies beyond, empty outside a cross-portal view. */
+    private static PortalCameraPath renderingPath = PortalCameraPath.NONE;
     
     private CrossPortalViewRendering() {}
+    
+    /** The portals between the player and the view being rendered, when it is a cross-portal view. */
+    public static PortalCameraPath renderingPath() {
+        return renderingPath;
+    }
     
     /** The portals between the eyes and the camera, and the camera beyond them. */
     private record CrossPortalCamera(PortalCameraPath path, Vec3 position) {}
@@ -68,7 +75,13 @@ public class CrossPortalViewRendering {
             .setEnableViewBobbing(true)
             .build();
         
-        IPCGlobal.renderer.invokeWorldRendering(worldRenderInfo);
+        renderingPath = path;
+        try {
+            IPCGlobal.renderer.invokeWorldRendering(worldRenderInfo);
+        }
+        finally {
+            renderingPath = PortalCameraPath.NONE;
+        }
         
         return true;
     }

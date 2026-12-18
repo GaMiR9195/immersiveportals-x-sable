@@ -18,7 +18,8 @@ import java.util.concurrent.atomic.LongAdder;
  */
 public final class IplPerfDiagnostics {
 
-    public static final boolean ENABLED = Boolean.getBoolean("ipl.perfDiagnostics");
+    // IplLagProbe (temporary): on by default while hunting the portal freeze.
+    public static final boolean ENABLED = Boolean.parseBoolean(System.getProperty("ipl.perfDiagnostics", "true"));
 
     private static final long REPORT_INTERVAL_NANOS = 5_000_000_000L;
     private static final Logger LOG = LoggerFactory.getLogger("ipl-sable-perf");
@@ -66,6 +67,9 @@ public final class IplPerfDiagnostics {
     public static void record(Counter counter, long nanos) {
         if (!ENABLED) return;
         counter.add(nanos);
+        if (counter == SERVER_SPLICE) IplLagProbe.spanNanos(false, "container/server-splice", nanos);
+        else if (counter == CLIENT_SPLICE) IplLagProbe.spanNanos(true, "client/splice", nanos);
+        else if (counter == CLIENT_TREE || counter == CLIENT_PIECE_DRAW) IplLagProbe.spanNanos(true, counter.name, nanos);
         long now = System.nanoTime();
         long last = LAST_REPORT.get();
         if (last == 0L) {

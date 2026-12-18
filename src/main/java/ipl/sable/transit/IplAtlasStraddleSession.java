@@ -1,5 +1,6 @@
 package ipl.sable.transit;
 
+import ipl.sable.IplLagProbe;
 import dev.ryanhcode.sable.companion.math.BoundingBox3d;
 import dev.ryanhcode.sable.physics.impl.rapier.Rapier3D;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
@@ -136,6 +137,7 @@ public final class IplAtlasStraddleSession {
             Vec3 shift = session.mapping.shift();
             Quaterniond rot = session.mapping.mapQuat(new Quaterniond());
             try {
+                long probeImage = IplLagProbe.now();
                 session.imageHandle = IplRapierNatives.createImageCollider(
                     destScene, session.realId, shift.x, shift.y, shift.z, rot.x, rot.y, rot.z, rot.w);
                 if (session.imageHandle < 0) {
@@ -144,6 +146,7 @@ public final class IplAtlasStraddleSession {
                     return false;
                 }
                 IplRapierNatives.setImageNode(destScene, session.realId, session.imageHandle, node);
+                IplLagProbe.span(false, "container/session-open/image-create", probeImage);
             } catch (RuntimeException | LinkageError failure) {
                 // A handle allocated before node initialization failed is not yet in SESSIONS.
                 // The tracker cannot find/retire it, so the allocator must release it here.
@@ -167,9 +170,19 @@ public final class IplAtlasStraddleSession {
         LOG.debug("[IPL-IMAGE] start {} node={} dest={}", key.path(), node, dest.dimension().location());
         return true;
     }
+    // IplLagProbe (temporary)
+        private static void warmDestinationTerrain(ServerLevel dest, ServerSubLevel sub, IplStraddlePoseMap.StraddleMapping mapping) {
+        long probe = IplLagProbe.now();
+        try {
+            warmDestinationTerrainUnprobed(dest, sub, mapping);
+        } finally {
+            IplLagProbe.span(false, "container/session-open/warm-terrain", probe);
+        }
+    }
+
 
     /** Ensures loaded destination terrain sections are uploaded before the current substep solves. */
-    private static void warmDestinationTerrain(
+private static void warmDestinationTerrainUnprobed(
         ServerLevel dest, ServerSubLevel sub, IplStraddlePoseMap.StraddleMapping mapping
     ) {
         SubLevelPhysicsSystem system = SubLevelPhysicsSystem.get(dest);
@@ -189,6 +202,7 @@ public final class IplAtlasStraddleSession {
                 for (int y = minY; y <= maxY; y++) {
                     int index = dest.getSectionIndexFromSectionY(y);
                     if (index < 0 || index >= dest.getSectionsCount()) continue;
+                    IplLagProbe.count(false, "warm-sections", 1);
                     tickets.addSectionIfNotTracked(dest, chunk.getSection(index), SectionPos.of(x, y, z), pipeline);
                 }
             }
@@ -235,6 +249,7 @@ public final class IplAtlasStraddleSession {
     public static void clear(StraddleKey key, String reason) {
         Session session = SESSIONS.remove(key);
         if (session == null) return;
+        IplLagProbe.count(false, "image-clear:" + reason, 1);
         String prefix = key.path();
         for (StraddleKey other : new ArrayList<>(SESSIONS.keySet())) {
             if (other.subLevelUuid().equals(key.subLevelUuid())

@@ -3,9 +3,11 @@ Contraptions travel through portals with their ship, 3D models and held weapons 
 as their geometry touches the opening, particles fly through portals, and cameras and portals get along.
 1) **Create contraptions through portals**: windmills, bearings, pistons and other contraptions on a ship
    are shown on both sides of a portal, cut cleanly at the opening, and collide only where they really
-   are — without brief bumps against blocks behind an entrance or exit portal. Rotating bearing heads,
+   are — without brief bumps against blocks behind an entrance or exit portal. Fast passes and
+   spinning parts follow the same rules as the ship's own blocks, so nothing is lost or cut off midway. Rotating bearing heads,
    shafts and contraption parts stay visible across straddled ships at any distance from the portal frame,
-   and contraptions keep turning smoothly when their ship moves into another dimension.
+   and contraptions keep turning smoothly when their ship moves into another dimension, without
+   blinking out or hitching as the ship comes out of the portal.
 2) **Models, long held items, and custom animations through portals**: entities, custom models and
    animations (EMF / Fresh Animations, ETF, GeckoLib, PlayerAnimator), oversized block models, and long
    held weapons (in third person or external portal/mirror views) appear on the other side the moment the
@@ -20,7 +22,13 @@ as their geometry touches the opening, particles fly through portals, and camera
    jerky view bobbing or a red screen behind menus when the camera is on the other side.
 5) **Contraption stability**: contraptions on ships no longer disappear at crossing flips, late ship
    packets, or grazing camera angles, and windmills and other kinetic sources keep their speed across
-   dimension moves without snapping back to their assembly angle.
+   dimension moves without snapping back to their assembly angle. A tilted ship leaning on a portal
+   frame no longer freezes the game.
+
+6) **Cleaner portal edges and shaders**: no gap or ragged line where players, mobs or contraptions
+   cross a portal, first-person body mods show your body through portals, purple portal swirls
+   fly into the portal and drift out of the other side, and with shaders portals behind water keep working, biome colours match the side the
+   camera is on, and view bobbing no longer shifts portal views.
 
 Contraptions through portals need the IPSable natives of this version (ABI 10).
 The full list of changes is in `changelog.md`; the deep dive is `README060NEW.md`.

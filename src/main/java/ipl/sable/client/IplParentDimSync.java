@@ -463,7 +463,8 @@ public final class IplParentDimSync {
                 && contraptionsArrived(ghost, successor);
             ghost.readyTicks = ready ? ghost.readyTicks + 1 : 0;
             // The successor draws only its own frame: it takes over once the stream shows that frame.
-            boolean handOver = ghost.readyTicks >= GHOST_READY_TICKS && ghost.showsSuccessorFrame();
+            boolean drawable = copiesDrawable(ghost) || ghost.readyTicks >= GHOST_READY_TICKS + COPY_GRACE_TICKS;
+            boolean handOver = ghost.readyTicks >= GHOST_READY_TICKS && drawable && ghost.showsSuccessorFrame();
             if (handOver || now - ghost.startMs > GHOST_TIMEOUT_MS) {
                 finalizeGhost(entry.getKey(), ghost);
             }
@@ -538,7 +539,52 @@ public final class IplParentDimSync {
     private static void dropGhost(UUID id, Ghost ghost) {
         if (!GHOSTS.remove(id, ghost)) return;
         IplStraddleSessionStore.clearGhostView(id);
+        for (Entity entity : ghost.kept) {
+            GHOST_DRAWN.remove(entity.getUUID());
+            COPY_DRAWABLE.remove(entity.getUUID());
+        }
         release(ghost);
+    }
+
+    /** Ticks a ready successor waits at most for its contraption copies to be drawable ({@link #copiesDrawable}). */
+    private static final int COPY_GRACE_TICKS = 10;
+    /** Last render frame a ghost drew a kept contraption in a view of its destination level. */
+    private static final Map<UUID, Long> GHOST_DRAWN = new java.util.HashMap<>();
+    /** Last render frame the renderer of a hidden successor's copy was about to draw it. */
+    private static final Map<UUID, Long> COPY_DRAWABLE = new java.util.HashMap<>();
+
+    /**
+     * A contraption of {@code sub} reaches its renderer in the current pass: recorded for a ghost
+     * drawing a kept contraption where its successor lives, and for the hidden copy there.
+     */
+    public static void noteContraptionDraw(Entity entity, ClientSubLevel sub) {
+        if (GHOSTS.isEmpty()) return;
+        long frame = qouteall.imm_ptl.core.render.context_management.RenderStates.frameIndex;
+        Ghost ghost = ghostOf(sub);
+        if (ghost == null) {
+            if (isSuppressedSuccessor(sub)) COPY_DRAWABLE.put(entity.getUUID(), frame);
+            return;
+        }
+        if (!ghost.kept.contains(entity)) return;
+        ClientSubLevel successor = IplClientProjections.findClientSub(sub.getUniqueId(), ghost.toDim);
+        if (successor != null && successor.getLevel() == net.minecraft.client.Minecraft.getInstance().level) {
+            GHOST_DRAWN.put(entity.getUUID(), frame);
+        }
+    }
+
+    /**
+     * Every kept contraption the ghost drew in a view of the destination level was, in that same
+     * frame, also accepted by the renderer of its copy there. A copy its renderer still skips
+     * (without Flywheel, with shader packs, every copy goes through its renderer's own tests)
+     * would leave the contraption drawn by nobody for the frames after the hand-over; so would a
+     * copy whose Flywheel visual is not built yet.
+     */
+    private static boolean copiesDrawable(Ghost ghost) {
+        for (Entity entity : ghost.kept) {
+            Long drawn = GHOST_DRAWN.get(entity.getUUID());
+            if (drawn != null && !drawn.equals(COPY_DRAWABLE.get(entity.getUUID()))) return false;
+        }
+        return true;
     }
 
     /** The removals the ghost held back; it is no longer in {@link #GHOSTS}, so they go through. */
@@ -567,10 +613,10 @@ public final class IplParentDimSync {
         return true;
     }
 
-    /** Whether a ghost still draws the contraption {@code id}. */
+    /** Whether a ghost still draws the contraption {@code id}; one that vanished early leaves its copy to show. */
     public static boolean ghostKeeps(UUID id) {
         for (Ghost ghost : GHOSTS.values()) {
-            for (Entity entity : ghost.kept) if (entity.getUUID().equals(id)) return true;
+            for (Entity entity : ghost.kept) if (entity.getUUID().equals(id) && !entity.isRemoved()) return true;
         }
         return false;
     }

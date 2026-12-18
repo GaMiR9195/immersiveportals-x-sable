@@ -165,11 +165,7 @@ public final class IplContraptionRender {
         if (!IplContraptions.any()) return wanted;
         for (Map.Entry<SubLevel, List<Entity>> body : contraptionsIn(level).entrySet()) {
             if (!(body.getKey() instanceof ClientSubLevel sub)) continue;
-            if (IplParentDimSync.isSuppressedSuccessor(sub)) {
-                wanted.addAll(body.getValue());
-                continue;
-            }
-            if (IplPieceRender.frameFor(sub) != null) {
+            if (IplParentDimSync.isSuppressedSuccessor(sub) || IplPieceRender.frameFor(sub) != null) {
                 wanted.addAll(body.getValue());
                 continue;
             }
@@ -229,6 +225,7 @@ public final class IplContraptionRender {
     /** The entity pass of the contraption's own level: the body's native piece. */
     public static void drawInOwnPass(Entity entity, MultiBufferSource buffers, Runnable draw) {
         ClientSubLevel sub = IplContraptions.isContraption(entity) ? bodyOf(entity) : null;
+        if (sub != null) IplParentDimSync.noteContraptionDraw(entity, sub);
         // A hidden successor shows nothing its ghost still draws.
         if (sub != null && IplParentDimSync.isSuppressedSuccessor(sub) && IplParentDimSync.ghostKeeps(entity.getUUID())) return;
         if (sub == null || !rendererDraws(entity)) {
@@ -260,6 +257,7 @@ public final class IplContraptionRender {
             IplStraddleRenderState.set(projection);
             try {
                 for (Entity entity : contraptions) {
+                    IplParentDimSync.noteContraptionDraw(entity, projection.sub());
                     drawPiece(entity, frame, projection.node(), projection.mappedPose(), source, () ->
                         IplProjectionLevelScope.runInOwnerLevel(projection.sub(), () ->
                             IplSubLevelBlockEntityPass.runForcingVanilla(() ->
@@ -296,13 +294,16 @@ public final class IplContraptionRender {
                 active.add(plane);
             }
         }
-        // Planes apply when the buffer is flushed: flush before and after, outside the renderer.
+        // Planes apply when the buffer is flushed: flush before, and after while the planes still hold.
         source.endBatch();
+        Runnable flushed = () -> {
+            draw.run();
+            source.endBatch();
+        };
         if (!active.isEmpty()) IplPieceClip.set(active.toArray(new Plane[0]));
         try {
-            if (suppressPassClip) FrontClipping.withoutPassClip(draw);
-            else draw.run();
-            source.endBatch();
+            if (suppressPassClip) FrontClipping.withoutPassClip(flushed);
+            else flushed.run();
         } finally {
             if (!active.isEmpty()) IplPieceClip.clear();
         }

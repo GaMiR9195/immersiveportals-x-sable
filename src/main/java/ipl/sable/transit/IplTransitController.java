@@ -1,5 +1,6 @@
 package ipl.sable.transit;
 
+import ipl.sable.IplLagProbe;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.physics.impl.rapier.Rapier3D;
@@ -74,6 +75,7 @@ public final class IplTransitController {
         int tick = server.getTickCount();
         if (tick == lastServerTick) return;
         lastServerTick = tick;
+        IplLagProbe.serverTick(tick);
         transitTick++;
         IplPieceTracker.retainLive(server, id -> shipAlive(server, id));
         for (StraddleKey key : IplAtlasStraddleSession.sessionKeys()) {
@@ -100,6 +102,8 @@ public final class IplTransitController {
     public static void onPhysicsSample(ServerSubLevelContainer container) {
         if (!IplRapierNatives.piecesSupported()) return;
         long start = IplPerfDiagnostics.ENABLED ? System.nanoTime() : 0L;
+        long probe = IplLagProbe.now();
+        IplLagProbe.count(false, "physics-samples", 1);
         IplStraddleSessionSync.batch(() -> {
             for (ServerSubLevel ship : liveBodies(container)) {
                 IplPieceTracker.samplePhysics(ship);
@@ -107,6 +111,7 @@ public final class IplTransitController {
             }
         });
         IplRopeRouting.sample(container.getLevel());
+        IplLagProbe.span(false, "container/physics-sample", probe);
         if (IplPerfDiagnostics.ENABLED)
             IplPerfDiagnostics.record(IplPerfDiagnostics.SERVER_SAMPLE, System.nanoTime() - start);
     }
@@ -123,6 +128,7 @@ public final class IplTransitController {
             Map<UUID, UUID> movedRiders = new HashMap<>();
             for (int round = 0; round < MAX_TRANSITS_PER_TICK && !pending.isEmpty(); round++) {
                 List<ServerSubLevel> bodies = pending;
+                IplLagProbe.count(false, "transit-rounds", 1);
                 boolean resync = round == 0 && transitTick % ACTOR_RESYNC_INTERVAL == 0;
                 IplStraddleSessionSync.batch(() -> {
                     for (ServerSubLevel ship : bodies) {
@@ -217,7 +223,19 @@ public final class IplTransitController {
         return new Crossing(portal, steps, crossDimension, ropes);
     }
 
-    private static List<ServerSubLevel> cross(MinecraftServer server, Crossing crossing, Set<UUID> flipped,
+    // IplLagProbe (temporary)
+        private static List<ServerSubLevel> cross(MinecraftServer server, Crossing crossing, Set<UUID> flipped,
+                                              Map<UUID, UUID> movedRiders) {
+        IplLagProbe.count(false, "flips", 1);
+        long probe = IplLagProbe.now();
+        try {
+            return crossUnprobed(server, crossing, flipped, movedRiders);
+        } finally {
+            IplLagProbe.span(false, "container/flip", probe);
+        }
+    }
+
+private static List<ServerSubLevel> crossUnprobed(MinecraftServer server, Crossing crossing, Set<UUID> flipped,
                                               Map<UUID, UUID> movedRiders) {
         ServerLevel source = crossing.steps().getFirst().ship().getLevel();
         long scene = IplScenes.sceneHandle(source);

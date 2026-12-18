@@ -99,6 +99,8 @@
     "client.multiworld_awareness.MixinBiomeAmbientSoundPlayer",
     "client.multiworld_awareness.MixinFogRenderer",
     "client.particle.IEParticle",
+    "client.particle.IEPortalParticle",
+    "client.particle.IETextureSheetParticle",
     "client.particle.MixinParticle",
     "client.particle.MixinParticleEngine",
     "client.render.IECameraOrientation",

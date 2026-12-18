@@ -132,8 +132,9 @@ public abstract class StaffItemRendererMixin {
             && context != ItemDisplayContext.THIRD_PERSON_RIGHT_HAND) return;
 
         Vector3f relative = poses.last().pose().transformPosition(new Vector3f());
-        Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
-        Vec3 cameraPos = camera.getPosition();
+        // Near a portal the held model is drawn by its recording, around the recording origin.
+        Vec3 origin = ipl.sable.render.route.IplEntityPortalModels.captureOrigin();
+        Vec3 cameraPos = origin != null ? origin : Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         IplStaffFocus.capture(stack, new Vec3(
             relative.x + cameraPos.x,
             relative.y + cameraPos.y,

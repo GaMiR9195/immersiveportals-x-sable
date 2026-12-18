@@ -18,11 +18,29 @@ public interface IEParticle {
     @Accessor("xo")
     double ip_getXo();
 
+    @Accessor("alpha")
+    float ip_getAlpha();
+
+    @Accessor("alpha")
+    void ip_setAlpha(float value);
+
+    @Accessor("rCol")
+    float ip_getRed();
+
+    @Accessor("gCol")
+    float ip_getGreen();
+
+    @Accessor("bCol")
+    float ip_getBlue();
+
     @Accessor("yo")
     double ip_getYo();
 
     @Accessor("zo")
     double ip_getZo();
+
+    @Accessor("age")
+    int ip_getAge();
 
     @Accessor("x")
     void ip_setX(double value);

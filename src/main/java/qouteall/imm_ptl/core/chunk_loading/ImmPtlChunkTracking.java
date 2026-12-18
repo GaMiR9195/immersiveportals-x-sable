@@ -173,6 +173,11 @@ public class ImmPtlChunkTracking {
         );
 
         chunkLoaders.addAll(playerInfo.additionalChunkLoaders);
+        // IplLagProbe
+        ipl.sable.IplLagProbe.count(false, "ip-player-perf:" + playerInfo.performanceLevel, 1);
+        ipl.sable.IplLagProbe.count(false, "ip-server-perf:" + qouteall.imm_ptl.core.chunk_loading.ServerPerformanceMonitor.getLevel(), 1);
+        for (ChunkLoader probed : chunkLoaders) ipl.sable.IplLagProbe.count(false, "ip-loader " + probed.dimension().location().getPath()
+            + "@" + probed.x() + "," + probed.z() + " r" + probed.radius(), 1);
 
         MinecraftServer server = player.server;
 
@@ -260,6 +265,7 @@ public class ImmPtlChunkTracking {
 
                     if (shouldRemove) {
                         if (record.isLoadedToPlayer) {
+                            ipl.sable.IplLagProbe.count(false, "ip-chunk-unwatch", 1); // IplLagProbe
                             EventHooks.fireChunkUnWatch(player, new ChunkPos(record.chunkPos), player.getServer().getLevel(record.dimension));
                             player.connection.send(
                                     PacketRedirection.createRedirectedMessage(

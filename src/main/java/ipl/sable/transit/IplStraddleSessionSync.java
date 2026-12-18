@@ -1,5 +1,6 @@
 package ipl.sable.transit;
 
+import ipl.sable.IplLagProbe;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -205,6 +206,7 @@ public final class IplStraddleSessionSync {
     public static void sendLabels(MinecraftServer server, UUID shipId, CompoundTag labels) {
         if (server == null) return;
         List<CompoundTag> packets = labelPackets(labels);
+        IplLagProbe.count(false, "label-packets-sent", packets.size());
         for (ServerPlayer player : server.getPlayerList().getPlayers()) sendLabels(player, shipId, packets);
     }
 
@@ -266,6 +268,7 @@ public final class IplStraddleSessionSync {
     }
 
     private static void broadcastNow(MinecraftServer server, UUID shipId) {
+        IplLagProbe.count(false, "session-snapshots-sent", 1);
         CompoundTag encoded = encode(shipId);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             send(player, shipId, encoded);

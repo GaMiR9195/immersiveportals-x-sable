@@ -262,6 +262,18 @@ public final class IplPieceMap {
         return contraptions.containsKey(id);
     }
 
+    /** Forgets the labels and frames of every contraption not in {@code present}. */
+    public void retainContraptions(Set<UUID> present) {
+        var it = contraptions.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<UUID, Long2ByteOpenHashMap> entry = it.next();
+            if (present.contains(entry.getKey())) continue;
+            it.remove();
+            contraptionChanged(entry.getKey());
+        }
+        if (contraptionFrames.keySet().retainAll(present)) framesMoved = true;
+    }
+
     /** Starts labelling the blocks of contraption {@code id}, every block in piece {@code piece}. */
     public void addContraption(UUID id, long[] blocks, int piece) {
         Long2ByteOpenHashMap labels = new Long2ByteOpenHashMap();

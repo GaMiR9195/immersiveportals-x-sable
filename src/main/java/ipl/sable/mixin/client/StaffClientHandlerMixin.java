@@ -203,7 +203,7 @@ public abstract class StaffClientHandlerMixin {
         // MixinCamera.onIsThirdPerson returns true to show players THROUGH portals,
         // even on originalCamera. Calling it here selected the body-space origin
         // and cached that wrong origin for the entire physical beam frame.
-        return !Minecraft.getInstance().options.getCameraType().isFirstPerson();
+        return !ipl.sable.client.IplStaffFocus.isPhysicalFirstPerson();
     }
 
     @Inject(method = "onRender", at = @At("HEAD"), cancellable = true, require = 1)

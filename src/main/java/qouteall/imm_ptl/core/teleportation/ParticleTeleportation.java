@@ -5,14 +5,19 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
+import net.minecraft.client.particle.PortalParticle;
+import net.minecraft.client.particle.ReversePortalParticle;
 import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import ipl.sable.client.IplPortalParticlePaths;
 import qouteall.imm_ptl.core.ClientWorldLoader;
 import qouteall.imm_ptl.core.IPMcHelper;
 import qouteall.imm_ptl.core.mixin.client.particle.IEParticle;
+import qouteall.imm_ptl.core.mixin.client.particle.IEPortalParticle;
+import qouteall.imm_ptl.core.mixin.client.particle.IETextureSheetParticle;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.render.context_management.PortalRendering;
 import qouteall.q_misc_util.my_util.Plane;
@@ -25,9 +30,13 @@ import java.util.Map;
  * Particles go through teleportable portals: a particle whose motion in a tick crosses a portal
  * from its front continues beyond the destination with its velocity turned by the portal, in the
  * destination level for a portal into another dimension. Any particle moving by
- * {@link Particle#move} or by its velocity is carried (vanilla and modded); particles that place
- * themselves along a path of their own (portal swirls, enchanting glyphs) are left alone, since
- * their next tick would put them back. Nothing is checked while no portal is near the camera.
+ * {@link Particle#move} or by its velocity is carried (vanilla and modded), and so are portal
+ * particles, whose path around a point is carried with it, rise included ({@link PortalParticle},
+ * also when spawned by a portal on a sub-level). A portal swirl whose path ends right in front of
+ * a teleportable opening is released into free flight there instead of dying: it keeps its last
+ * velocity, flies through, collides with blocks beyond and fades out ({@link #release}); other
+ * particles that place themselves along a path of their own (enchanting glyphs) are left alone,
+ * since their next tick would put them back. Nothing is checked while no portal is near the camera.
  *
  * <p>A particle reaching across an opening is drawn on both sides of it: its own level shows
  * the part on its side of the plane, the level beyond shows the part that passed, each cut exactly
@@ -96,6 +105,28 @@ public final class ParticleTeleportation {
     private static final ClippedQuadConsumer VIEW_CUT = new ClippedQuadConsumer();
     /** Marker of a plane a quad lies wholly behind. */
     private static final Plane BEHIND = new Plane(Vec3.ZERO, new Vec3(0.0, 1.0, 0.0));
+    private static final Vec3 UP = new Vec3(0.0, 1.0, 0.0);
+    /** A portal swirl ending this close in front of a portal is released through it ({@link #release}). */
+    private static final double SWIRL_REACH = 0.5;
+    /**
+     * Swirls of portal entities end exactly on the plane. Such a swirl is moved this far in front
+     * of it on release, so its first free step is seen crossing the opening.
+     */
+    private static final double SWIRL_NUDGE = 0.02;
+    /** Depth behind the plane a released swirl's heading is tested to, so it aims at the opening. */
+    private static final double SWIRL_BEYOND = 0.75;
+    /** Ticks a released swirl flies freely (plus a random spread). */
+    private static final int FREE_TICKS = 45;
+    private static final int FREE_TICKS_SPREAD = 30;
+    /** Share of that time at its end over which it dissolves to transparent. */
+    private static final double FREE_FADE_SHARE = 0.6;
+    /** Least speed into the opening a released swirl keeps (blocks per tick), so it never stalls in front. */
+    private static final double FREE_MIN_INWARD = 0.06;
+    /**
+     * Direction a portal particle's path rises along. Vanilla adds the rise along the world's up;
+     * a path carried through a turning portal or spawned on a sub-level rises along this instead.
+     */
+    private static final Map<Particle, Vec3> RISE = new IdentityHashMap<>();
 
     private ParticleTeleportation() {}
 
@@ -104,6 +135,7 @@ public final class ParticleTeleportation {
         portalsLevel = level;
         int now = clientTick();
         AT_OPENING.keySet().removeIf(p -> !p.isAlive());
+        RISE.keySet().removeIf(p -> !p.isAlive());
         CARRIED.values().removeIf(tick -> tick != now);
         if (level == null) {
             portals = List.of();
@@ -117,9 +149,11 @@ public final class ParticleTeleportation {
     public static void tick(Particle particle, Runnable tick) {
         if (!CARRIED.isEmpty() && CARRIED.containsKey(particle)) return;
         IEParticle access = (IEParticle) particle;
+        Vec3 rise = swirlRise(particle);
         Opening previous = AT_OPENING.remove(particle);
         if (portals.isEmpty() || access.portal_getWorld() != portalsLevel) {
             tick.run();
+            if (rise != null) followRise(particle, access, rise);
             keepLeaving(particle, previous);
             return;
         }
@@ -133,9 +167,14 @@ public final class ParticleTeleportation {
         finally {
             ticking = null;
         }
+        if (rise != null) followRise(particle, access, rise);
         if (!particle.isAlive()) return;
         Vec3 to = particle.getPos();
-        if (moved || followsVelocity(to.subtract(from), velocity, velocity(access))) {
+        // A swirl ending on a plane is left in front of it for release, not carried by a touch.
+        boolean pathEnded = rise != null && access.ip_getAge() >= particle.getLifetime();
+        if (pathEnded && release(particle, access)) return;
+        if (!pathEnded && (moved || particle instanceof PortalParticle
+            || followsVelocity(to.subtract(from), velocity, velocity(access)))) {
             Portal portal = crossedPortal(from, to);
             if (portal != null && carry(particle, access, portal)) {
                 AT_OPENING.put(particle, new Opening(portal, true));
@@ -336,8 +375,84 @@ public final class ParticleTeleportation {
         access.ip_setYo(old.y);
         access.ip_setZo(old.z);
         particle.setParticleSpeed(velocity.x, velocity.y, velocity.z);
+        if (particle instanceof IEPortalParticle path) {
+            // Its velocity is the offset of its path, carried above.
+            Vec3 start = mapBottom(through, new Vec3(path.ip_getXStart(), path.ip_getYStart(), path.ip_getZStart()), halfHeight);
+            path.ip_setXStart(start.x);
+            path.ip_setYStart(start.y);
+            path.ip_setZStart(start.z);
+            RISE.computeIfPresent(particle, (p, rise) -> portal.transformLocalVec(rise));
+        }
         if (to != from) access.ip_setWorld(to);
         return true;
+    }
+
+    /**
+     * The rise of a portal particle's path (null for other particles). On its first tick a path
+     * around a plot point is taken into the world, where Sable already moved the particle.
+     */
+    @Nullable
+    private static Vec3 swirlRise(Particle particle) {
+        if (!(particle instanceof IEPortalParticle path) || particle instanceof ReversePortalParticle) return null;
+        Vec3 rise = RISE.get(particle);
+        if (rise != null) return rise;
+        rise = UP;
+        Vec3[] world = IplPortalParticlePaths.plotToWorld(
+            new Vec3(path.ip_getXStart(), path.ip_getYStart(), path.ip_getZStart()), UP);
+        if (world != null) {
+            path.ip_setXStart(world[0].x);
+            path.ip_setYStart(world[0].y);
+            path.ip_setZStart(world[0].z);
+            rise = world[1];
+        }
+        RISE.put(particle, rise);
+        return rise;
+    }
+
+    /**
+     * A portal swirl ends right at the portal that spawned it (on its plane for a portal entity's
+     * swirl, in front of it for a block's), where vanilla removes it. When its path ends there heading
+     * into a teleportable opening, a {@link FreeSwirlParticle} takes over in the same tick, at the
+     * same positions and with the velocity of its last step (at least {@link #FREE_MIN_INWARD} into
+     * the opening): an ordinary moving particle, carried through like any other, stopped by blocks
+     * and dissolving before it disappears.
+     */
+    private static boolean release(Particle particle, IEParticle access) {
+        if (!(particle instanceof IETextureSheetParticle sheet) || !(particle instanceof SingleQuadParticle quad)) return false;
+        Vec3 end = particle.getPos();
+        Vec3 old = new Vec3(access.ip_getXo(), access.ip_getYo(), access.ip_getZo());
+        Vec3 velocity = end.subtract(old);
+        Vec3 center = end.add(0.0, particle.getBoundingBox().getYsize() / 2.0, 0.0);
+        for (Portal portal : portals) {
+            if (portal.isRemoved()) continue;
+            Vec3 normal = portal.getNormal();
+            double depth = portal.getDistanceToPlane(center);
+            double inward = -velocity.dot(normal);
+            if (depth < -SWIRL_NUDGE || depth > SWIRL_REACH || inward <= 0.0) continue;
+            double shift = Math.max(0.0, SWIRL_NUDGE - depth);
+            Vec3 front = center.add(normal.scale(shift));
+            if (crossedPortal(front, front.subtract(normal.scale(depth + shift + SWIRL_BEYOND))) != portal) continue;
+            if (inward < FREE_MIN_INWARD) velocity = velocity.subtract(normal.scale(FREE_MIN_INWARD - inward));
+            Vec3 nudge = normal.scale(shift);
+            ClientLevel level = access.portal_getWorld();
+            int lifetime = FREE_TICKS + level.random.nextInt(FREE_TICKS_SPREAD);
+            FreeSwirlParticle free = new FreeSwirlParticle(level, old.add(nudge), end.add(nudge), velocity,
+                sheet.ip_getSprite(), new float[]{access.ip_getRed(), access.ip_getGreen(), access.ip_getBlue()},
+                access.ip_getAlpha(), quad.getQuadSize(0.0f), lifetime, (int) Math.round(lifetime * FREE_FADE_SHARE));
+            Minecraft.getInstance().particleEngine.add(free);
+            AT_OPENING.put(free, new Opening(portal, false));
+            particle.remove();
+            return true;
+        }
+        return false;
+    }
+
+    /** Moves the rise vanilla's tick added along the world's up onto the path's own rise. */
+    private static void followRise(Particle particle, IEParticle access, Vec3 rise) {
+        if (!particle.isAlive() || rise.equals(UP)) return;
+        double remaining = 1.0 - (double) access.ip_getAge() / particle.getLifetime();
+        Vec3 pos = particle.getPos().add(rise.subtract(UP).scale(remaining));
+        particle.setPos(pos.x, pos.y, pos.z);
     }
 
     /** A particle's position is the bottom centre of its box; the box centre is what goes through. */

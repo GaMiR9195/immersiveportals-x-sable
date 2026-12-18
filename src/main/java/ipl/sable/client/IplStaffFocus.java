@@ -1,5 +1,8 @@
 package ipl.sable.client;
 
+import ipl.sable.mixin.client.OptionsCameraTypeAccessor;
+import qouteall.imm_ptl.core.render.CrossPortalEntityRenderer;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -21,8 +24,10 @@ public final class IplStaffFocus {
     private IplStaffFocus() {}
 
     public static void capture(ItemStack stack, Vec3 worldPoint) {
-        // Portal projections and the shadow map have their own matrices, not the physical owner's frame.
+        // Portal views, the player drawn from outside and the shadow map have their own matrices,
+        // not the physical owner's frame.
         if (PortalRendering.isRendering() || WorldRenderInfo.isRendering()
+            || CrossPortalEntityRenderer.isCameraEntitySeenFromOutside()
             || IrisInterface.invoker.isRenderingShadowMap()) return;
         var client = Minecraft.getInstance();
         if (client.level == null) return;
@@ -46,4 +51,12 @@ public final class IplStaffFocus {
     }
 
     public static void clear() { THIRD_PERSON.clear(); }
+
+    /**
+     * Whether the player's own camera is first person. Options report third person while a
+     * portal view draws the player from outside; the staff's beam starts at the physical tip.
+     */
+    public static boolean isPhysicalFirstPerson() {
+        return ((OptionsCameraTypeAccessor) Minecraft.getInstance().options).ipl$getCameraType().isFirstPerson();
+    }
 }

@@ -135,8 +135,7 @@ public final class IplStaffPortalBeamRenderer {
     public static Vec3 staffFocus(Player owner, float partialTick) {
         boolean mainHand = owner.getMainHandItem().getItem() instanceof PhysicsStaffItem
             || !(owner.getOffhandItem().getItem() instanceof PhysicsStaffItem);
-        boolean firstPerson = owner.isLocalPlayer()
-            && Minecraft.getInstance().options.getCameraType().isFirstPerson();
+        boolean firstPerson = owner.isLocalPlayer() && IplStaffFocus.isPhysicalFirstPerson();
         if (!firstPerson) {
             return IplStaffFocus.capturedThirdPerson(owner, mainHand);
         }

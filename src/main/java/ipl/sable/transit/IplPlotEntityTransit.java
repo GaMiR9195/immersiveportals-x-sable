@@ -15,6 +15,9 @@ import org.slf4j.LoggerFactory;
 import qouteall.imm_ptl.core.portal.Portal;
 import qouteall.imm_ptl.core.teleportation.ServerTeleportationManager;
 
+import java.lang.reflect.Method;
+import java.util.Optional;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -75,6 +78,7 @@ final class IplPlotEntityTransit {
         moved.setDeltaMovement(entity.getDeltaMovement());
         boolean driven = IplContraptions.attachController(moved);
         if (IplContraptions.isContraption(moved)) {
+            joinBodyNow(moved);
             LOG.info("[IPL-MOVE] contraption #{} of {} -> {} at {} (plot shift {}, {}), controller {}", moved.getId(),
                 source.getUniqueId(), to.dimension().location(), moved.blockPosition(), dx, dz,
                 driven ? "attached" : "missing");
@@ -84,5 +88,40 @@ final class IplPlotEntityTransit {
             if (movedRider != null) movedRider.startRiding(moved, true);
         }
         return moved;
+    }
+
+    /** Sable's first-tick set-up of a contraption (into its body's plot and physics); null when absent. */
+    @Nullable
+    private static volatile Optional<Method> sableSetUp;
+
+    /**
+     * Puts a moved contraption into the successor's plot and physics now. Sable does it at the
+     * contraption's first tick, after the next physics step: for that step the successor had
+     * neither the contraption's collider nor its mass, and the same staff spring or thrust
+     * kicked a lighter body (the bump at the exit).
+     */
+    private static void joinBodyNow(Entity contraption) {
+        Optional<Method> setUp = sableSetUp;
+        if (setUp == null) sableSetUp = setUp = findSableSetUp(contraption.getClass());
+        if (setUp.isEmpty()) return;
+        try {
+            setUp.get().invoke(contraption, new CallbackInfo("tick", false));
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            LOG.debug("[IPL-MOVE] contraption {} joins its body at its first tick", contraption, e);
+        }
+    }
+
+    /** Sable's injector merged into the contraption class (Mixin prefixes handler names). */
+    private static Optional<Method> findSableSetUp(Class<?> type) {
+        for (Class<?> c = type; c != null; c = c.getSuperclass()) {
+            for (Method method : c.getDeclaredMethods()) {
+                if (!method.getName().endsWith("sable$contraptionInitialize")) continue;
+                if (method.getParameterCount() != 1 || method.getParameterTypes()[0] != CallbackInfo.class) continue;
+                method.setAccessible(true);
+                return Optional.of(method);
+            }
+        }
+        LOG.warn("[IPL-MOVE] Sable's contraption set-up not found; moved contraptions join their body a tick late");
+        return Optional.empty();
     }
 }

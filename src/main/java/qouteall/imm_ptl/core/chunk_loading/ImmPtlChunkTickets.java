@@ -238,6 +238,7 @@ public class ImmPtlChunkTickets {
             return;
         }
         
+        ipl.sable.IplLagProbe.count(false, "ip-ticket-add", 1); // IplLagProbe
         ChunkPos chunkPosObj = new ChunkPos(chunkPos);
         distanceManager.addRegionTicket(
             TICKET_TYPE, chunkPosObj, getLoadingRadius(), chunkPosObj
@@ -267,6 +268,7 @@ public class ImmPtlChunkTickets {
                     .remove(chunkPos);
                 
                 if (!pendingTicketAdding) {
+                    ipl.sable.IplLagProbe.count(false, "ip-ticket-remove", 1); // IplLagProbe
                     ChunkPos chunkPosObj = new ChunkPos(chunkPos);
                     distanceManager.removeRegionTicket(
                         TICKET_TYPE, chunkPosObj, getLoadingRadius(), chunkPosObj

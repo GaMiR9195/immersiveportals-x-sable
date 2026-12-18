@@ -430,13 +430,8 @@ public abstract class MixinLevelRenderer implements IEWorldRenderer {
         MultiBufferSource vertexConsumerProvider
     ) {
         IplEntityPortalModels.renderInLevelPass(
-            entity, partialTick, matrixStack, vertexConsumerProvider,
-            () -> renderEntity(
-                entity,
-                cameraX, cameraY, cameraZ,
-                partialTick,
-                matrixStack, vertexConsumerProvider
-            )
+            entity, partialTick, matrixStack, vertexConsumerProvider, new Vec3(cameraX, cameraY, cameraZ),
+            (x, y, z, buffers) -> renderEntity(entity, x, y, z, partialTick, matrixStack, buffers)
         );
     }
     

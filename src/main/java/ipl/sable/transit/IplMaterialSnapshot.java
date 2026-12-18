@@ -1,5 +1,9 @@
 package ipl.sable.transit;
 
+import org.jetbrains.annotations.Nullable;
+import it.unimi.dsi.fastutil.longs.Long2ByteMap;
+import java.util.ArrayList;
+import java.util.List;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
 import dev.ryanhcode.sable.sublevel.plot.LevelPlot;
 import dev.ryanhcode.sable.sublevel.plot.PlotChunkHolder;
@@ -10,16 +14,33 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import org.joml.Vector3d;
 
-/** Occupied material only (including implicit native sections), captured once for tick-tail settlement. */
+/**
+ * Occupied material only (including implicit native sections), captured once for tick-tail
+ * settlement: the body's voxels and the blocks of its contraptions where they stand now, each in
+ * the piece of its label. Both move between pieces, hold apertures and bound the body alike.
+ */
 final class IplMaterialSnapshot {
     final int[] counts = new int[IplPieceMap.MAX_PIECE + 1];
     private final LongArrayList[] voxels = new LongArrayList[counts.length];
+    /** Contraption blocks per label, as (shape, block index) pairs. */
+    private final List<Mounted>[] mounted = newMounted(counts.length);
     private final Bounds[] labelBounds = new Bounds[counts.length];
     private final IplPieceMap map;
     private final Bounds bounds;
     private int total;
 
-    IplMaterialSnapshot(LevelPlot plot, IplPieceMap map) {
+    private record Mounted(IplContraptionShape shape, int block) {
+        long key() {
+            return shape.blocks[block].asLong();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Mounted>[] newMounted(int n) {
+        return (List<Mounted>[]) new List[n];
+    }
+
+    IplMaterialSnapshot(LevelPlot plot, IplPieceMap map, List<IplContraptionShape> contraptions) {
         this.map = map;
         int minX = Integer.MAX_VALUE, minY = minX, minZ = minX;
         int maxX = Integer.MIN_VALUE, maxY = maxX, maxZ = maxX;
@@ -43,7 +64,19 @@ final class IplMaterialSnapshot {
                 }
             }
         }
-        bounds = total == 0 ? null : new Bounds(minX,minY,minZ,maxX+1.0,maxY+1.0,maxZ+1.0);
+        Bounds all = total == 0 ? null : new Bounds(minX,minY,minZ,maxX+1.0,maxY+1.0,maxZ+1.0);
+        for (IplContraptionShape shape : contraptions) {
+            Long2ByteMap labels = map.contraptionLabels(shape.entity.getUUID());
+            for (int i = 0; i < shape.blocks.length; i++) {
+                int label = shape.label(labels, i);
+                if (mounted[label] == null) mounted[label] = new ArrayList<>();
+                mounted[label].add(new Mounted(shape, i));
+                counts[label]++;
+                total++;
+                all = union(all, blockBounds(shape, i));
+            }
+        }
+        bounds = all;
     }
 
     private void add(int label, int x, int y, int z) {
@@ -61,14 +94,23 @@ final class IplMaterialSnapshot {
     boolean move(int from, int to) {
         if (from == to || counts[from] == 0) return false;
         LongArrayList source = voxels[from];
-        if (voxels[to] == null) voxels[to] = new LongArrayList(source.size());
-        for (int i = 0; i < source.size(); i++) {
-            long p = source.getLong(i);
-            map.setLabel(BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p), to);
+        if (source != null) {
+            if (voxels[to] == null) voxels[to] = new LongArrayList(source.size());
+            for (int i = 0; i < source.size(); i++) {
+                long p = source.getLong(i);
+                map.setLabel(BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p), to);
+            }
+            voxels[to].addAll(source);
         }
-        voxels[to].addAll(source);
+        List<Mounted> blocks = mounted[from];
+        if (blocks != null) {
+            if (mounted[to] == null) mounted[to] = new ArrayList<>(blocks.size());
+            for (Mounted m : blocks) map.setContraptionLabel(m.shape.entity.getUUID(), m.key(), to);
+            mounted[to].addAll(blocks);
+        }
         counts[to] += counts[from]; counts[from] = 0;
         voxels[from] = null;
+        mounted[from] = null;
         labelBounds[from] = labelBounds[to] = null;
         return true;
     }
@@ -79,9 +121,13 @@ final class IplMaterialSnapshot {
         for (int label = 0; label < counts.length; label++) {
             if (label == target || counts[label] == 0) continue;
             LongArrayList source = voxels[label];
-            for (int i = 0; i < source.size(); i++) {
+            for (int i = 0; source != null && i < source.size(); i++) {
                 long p = source.getLong(i);
                 destination.setLabel(BlockPos.getX(p), BlockPos.getY(p), BlockPos.getZ(p), target);
+            }
+            List<Mounted> blocks = mounted[label];
+            if (blocks != null) {
+                for (Mounted m : blocks) destination.setContraptionLabel(m.shape.entity.getUUID(), m.key(), target);
             }
             changed = true;
         }
@@ -98,17 +144,37 @@ final class IplMaterialSnapshot {
         for (int label = 0; label < counts.length; label++) {
             if (counts[label] == 0 || !labels.test(label)) continue;
             LongArrayList blocks = voxels[label];
-            for (int i = 0; i < blocks.size(); i++) {
+            for (int i = 0; blocks != null && i < blocks.size(); i++) {
                 long block = blocks.getLong(i);
-                double dx = BlockPos.getX(block) + 0.5 - a.ox();
-                double dy = BlockPos.getY(block) + 0.5 - a.oy();
-                double dz = BlockPos.getZ(block) + 0.5 - a.oz();
-                if (Math.abs(dx * a.nx() + dy * a.ny() + dz * a.nz()) <= depth
-                    && Math.abs(dx * a.wx() + dy * a.wy() + dz * a.wz()) <= a.halfW() + margin
-                    && Math.abs(dx * a.hx() + dy * a.hy() + dz * a.hz()) <= a.halfH() + margin) return true;
+                if (inSlab(a, BlockPos.getX(block) + 0.5, BlockPos.getY(block) + 0.5, BlockPos.getZ(block) + 0.5,
+                    depth, margin)) return true;
+            }
+            List<Mounted> parts = mounted[label];
+            if (parts == null) continue;
+            for (Mounted m : parts) {
+                if (inSlab(a, m.shape.x(m.block), m.shape.y(m.block), m.shape.z(m.block), depth, margin)) return true;
             }
         }
         return false;
+    }
+
+    private static boolean inSlab(IplPieceMap.Aperture a, double x, double y, double z, double depth, double margin) {
+        double dx = x - a.ox(), dy = y - a.oy(), dz = z - a.oz();
+        return Math.abs(dx * a.nx() + dy * a.ny() + dz * a.nz()) <= depth
+            && Math.abs(dx * a.wx() + dy * a.wy() + dz * a.wz()) <= a.halfW() + margin
+            && Math.abs(dx * a.hx() + dy * a.hy() + dz * a.hz()) <= a.halfH() + margin;
+    }
+
+    /** Plot box of block {@code i} of {@code shape} where it stands. */
+    private static Bounds blockBounds(IplContraptionShape shape, int i) {
+        double[] e = shape.blockExtent();
+        double x = shape.x(i), y = shape.y(i), z = shape.z(i);
+        return new Bounds(x - e[0], y - e[1], z - e[2], x + e[0], y + e[1], z + e[2]);
+    }
+
+    @Nullable
+    private static Bounds union(@Nullable Bounds a, Bounds b) {
+        return a == null ? b : IplTransitSettlement.union(a, b);
     }
 
     /** All members share a rigid parent mapping, so this group envelope is reusable for every path. */
@@ -124,14 +190,17 @@ final class IplMaterialSnapshot {
             int minX = Integer.MAX_VALUE, minY = minX, minZ = minX;
             int maxX = Integer.MIN_VALUE, maxY = maxX, maxZ = maxX;
             LongArrayList blocks = voxels[label];
-            for (int i = 0; i < blocks.size(); i++) {
+            for (int i = 0; blocks != null && i < blocks.size(); i++) {
                 long block = blocks.getLong(i);
                 int x = BlockPos.getX(block), y = BlockPos.getY(block), z = BlockPos.getZ(block);
                 minX = Math.min(minX, x); maxX = Math.max(maxX, x);
                 minY = Math.min(minY, y); maxY = Math.max(maxY, y);
                 minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z);
             }
-            bounds = labelBounds[label] = new Bounds(minX,minY,minZ,maxX+1.0,maxY+1.0,maxZ+1.0);
+            if (blocks != null && !blocks.isEmpty()) bounds = new Bounds(minX,minY,minZ,maxX+1.0,maxY+1.0,maxZ+1.0);
+            List<Mounted> parts = mounted[label];
+            if (parts != null) for (Mounted m : parts) bounds = union(bounds, blockBounds(m.shape, m.block));
+            labelBounds[label] = bounds;
         }
         return transform(bounds, pose, reference);
     }
