@@ -3,6 +3,7 @@ package ipl.sable.mixin.client;
 import dev.engine_room.flywheel.api.backend.BackendManager;
 import dev.engine_room.flywheel.api.backend.RenderContext;
 import dev.engine_room.flywheel.impl.visualization.VisualizationManagerImpl;
+import ipl.sable.render.IplFlywheelFallback;
 import ipl.sable.render.IplFlywheelPass;
 import ipl.sable.render.IplSubLevelBlockEntityPass;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -54,5 +55,6 @@ public abstract class FlywheelVisualizationManagerMixin {
     @Inject(method = "beginFrame", at = @At("HEAD"))
     private void ipl$capturePass(RenderContext context, CallbackInfo ci) {
         IplFlywheelPass.planningPortalPass = WorldRenderInfo.isRendering();
+        IplFlywheelFallback.beginVisualizationFrame(context.level());
     }
 }

@@ -182,11 +182,14 @@ impl IplPieces {
     }
 
     /// Conservative dispatcher pre-test for a mounted kinematic contraption block.
+    /// Tests the full plot-space segment between the label-time block pose and current pose so
+    /// high-RPM long contraption arms entering an aperture are never skipped by broad-phase culling,
+    /// and remains invariant when `MergedMassTracker` shifts the parent body's center of mass.
     #[inline]
     pub fn mounted_may_be(
         &self,
         info: &crate::ActiveLevelColliderInfo,
-        body_com: Option<DVec3>,
+        _body_com: Option<DVec3>,
         node: u8,
         block: rapier3d::glamx::IVec3,
     ) -> bool {
@@ -202,21 +205,37 @@ impl IplPieces {
         if self.edges.is_empty() {
             return false;
         }
-        let Some((body_com, own_com, label_pose)) =
-            body_com.zip(info.center_of_mass).and_then(|(bc, oc)| info.label_pose.map(|lp| (bc, oc, lp)))
-        else {
+        let Some(own_com) = info.center_of_mass else {
             return self.edges.iter().any(|e| label == e.parent || label == e.child);
         };
-        let local_centre = (block.as_dvec3() + DVec3::splat(0.5) - own_com).as_vec3();
-        let centre = label_pose.transform_point(local_centre).as_dvec3() + body_com;
+        let pose0 = info.label_plot_pose.or(info.current_plot_pose);
+        let pose1 = info.current_plot_pose.or(info.label_plot_pose);
+        let (Some(p0), Some(p1)) = (pose0, pose1) else {
+            return self.edges.iter().any(|e| label == e.parent || label == e.child);
+        };
+        let c0 = crate::ActiveLevelColliderInfo::plot_block_centre(p0, own_com, block);
+        let c1 = crate::ActiveLevelColliderInfo::plot_block_centre(p1, own_com, block);
         self.edges.iter().any(|e| {
             if label != e.parent && label != e.child {
                 return false;
             }
-            let d = centre - e.plot_origin;
-            d.dot(e.plot_normal).abs() <= BAND
-                && d.dot(e.plot_axis_w).abs() <= e.plot_half_w.max(e.half_w) + BAND
-                && d.dot(e.plot_axis_h).abs() <= e.plot_half_h.max(e.half_h) + BAND
+            let d0 = c0 - e.plot_origin;
+            let d1 = c1 - e.plot_origin;
+            let s0 = d0.dot(e.plot_normal);
+            let s1 = d1.dot(e.plot_normal);
+            if s0.min(s1) > BAND || s0.max(s1) < -BAND {
+                return false;
+            }
+            let u0 = d0.dot(e.plot_axis_w);
+            let u1 = d1.dot(e.plot_axis_w);
+            let max_w = e.plot_half_w.max(e.half_w) + BAND;
+            if u0.min(u1) > max_w || u0.max(u1) < -max_w {
+                return false;
+            }
+            let v0 = d0.dot(e.plot_axis_h);
+            let v1 = d1.dot(e.plot_axis_h);
+            let max_h = e.plot_half_h.max(e.half_h) + BAND;
+            v0.min(v1) <= max_h && v0.max(v1) >= -max_h
         })
     }
 
@@ -553,15 +572,31 @@ pub extern "system" fn Java_ipl_sable_natives_IplRapierNatives_setPieceEdges<'lo
     let changed = pieces.dirty_contacts || pieces.edges != edges;
     pieces.edges = edges;
     pieces.dirty_contacts = false;
-    // The labels were made now: so were those of the contraptions on the body.
+    // Capture each mounted contraption's plot-space pose at sample publication time.
+    let body_com = info.center_of_mass;
+    let body_wrt = sim_data
+        .collider_set
+        .get(info.collider)
+        .and_then(|c| c.position_wrt_parent())
+        .copied()
+        .unwrap_or(rapier3d::math::Pose::IDENTITY);
     let mounted = info.mounted.clone();
     for id in mounted {
         if let Some(contraption) = sable_data.level_colliders.get_mut(&id) {
-            contraption.label_pose = sim_data
-                .collider_set
-                .get(contraption.collider)
-                .and_then(|c| c.position_wrt_parent())
-                .copied();
+            let live_plot_pose = contraption.current_plot_pose.or_else(|| {
+                let bc = body_com?;
+                let wrt = sim_data
+                    .collider_set
+                    .get(contraption.collider)
+                    .and_then(|c| c.position_wrt_parent())?;
+                let pos = body_wrt.inverse_transform_point(wrt.translation).as_dvec3() + bc;
+                let rot = (body_wrt.rotation.conjugate() * wrt.rotation).normalize();
+                Some((pos, rot))
+            });
+            if live_plot_pose.is_some() {
+                contraption.current_plot_pose = live_plot_pose;
+                contraption.label_plot_pose = live_plot_pose;
+            }
         }
     }
     drop(sable_data);
@@ -708,9 +743,10 @@ pub extern "system" fn Java_ipl_sable_natives_IplRapierNatives_clearPieces<'loca
     let mut mounted_changed = false;
     for cid in mounted {
         if let Some(contraption) = sable_data.level_colliders.get_mut(&cid) {
-            mounted_changed |= !contraption.contraption_labels.is_empty() || contraption.label_pose.is_some();
+            mounted_changed |=
+                !contraption.contraption_labels.is_empty() || contraption.label_plot_pose.is_some();
             contraption.contraption_labels.clear();
-            contraption.label_pose = None;
+            contraption.label_plot_pose = None;
         }
     }
     drop(sable_data);
@@ -977,6 +1013,9 @@ pub extern "system" fn Java_ipl_sable_natives_IplRapierNatives_setContraptionLab
     let Some(info) = sable_data.level_colliders.get_mut(&(id as LevelColliderID)) else {
         return;
     };
+    if let Some(plot_pose) = info.current_plot_pose {
+        info.label_plot_pose = Some(plot_pose);
+    }
     if info.contraption_labels == map {
         return;
     }
@@ -1038,10 +1077,8 @@ pub fn sync_contraption_images(
         return;
     };
     let friction = native.friction();
+    let parent_pose = *sim.rigid_body_set[parent].position();
     for body_image in body_images {
-        if info.image_links.values().any(|b| *b == body_image) {
-            continue;
-        }
         let Some(mirror) = sim.collider_set.get(body_image) else {
             continue;
         };
@@ -1054,6 +1091,20 @@ pub fn sync_contraption_images(
         };
         let prefix = mirror.portal_prefix().copied();
         let groups = mirror.collision_groups();
+        if let Some(existing_handle) = info
+            .image_links
+            .iter()
+            .find_map(|(ch, bh)| (*bh == body_image).then_some(*ch))
+        {
+            if let Some(image) = sim.collider_set.get_mut(existing_handle) {
+                image.set_shape(SharedShape::new(LevelCollider { chart, piece, ..shape }));
+                image.set_collision_groups(groups);
+                image.set_position_wrt_parent(rel);
+                image.set_portal_prefix(prefix);
+                image.refresh_portal_prefixed_pose(&parent_pose);
+            }
+            continue;
+        }
         let collider = ColliderBuilder::new(SharedShape::new(LevelCollider { chart, piece, ..shape }))
             .friction(friction)
             .active_events(ActiveEvents::CONTACT_FORCE_EVENTS)
@@ -1065,7 +1116,6 @@ pub fn sync_contraption_images(
         let handle = sim
             .collider_set
             .insert_with_parent(collider, parent, &mut sim.rigid_body_set);
-        let parent_pose = *sim.rigid_body_set[parent].position();
         if let Some(image) = sim.collider_set.get_mut(handle) {
             image.set_portal_prefix(prefix);
             image.refresh_portal_prefixed_pose(&parent_pose);
@@ -1237,5 +1287,35 @@ mod piece_routing_tests {
             pieces.classify_mounted(0, Some(old), old, frame_corner, |_, p| Some(p)),
             0
         );
+    }
+
+    #[test]
+    fn mounted_broad_phase_is_invariant_to_parent_com_shift_and_keeps_high_rpm_sweeps() {
+        use rapier3d::glamx::{IVec3, Quat};
+        let mut pieces = IplPieces::default();
+        pieces.edges = vec![exact(0, 1, 0.0)];
+
+        let dummy = ColliderHandle::from_raw_parts(0, 0);
+        let mut info = crate::ActiveLevelColliderInfo::new(dummy, 0);
+        info.center_of_mass = Some(DVec3::splat(0.5));
+
+        // Long blade block (20, 0, 0) sweeps from x = +15 to x = -15 across aperture x = 0:
+        // neither endpoint is within BAND (8.0) of x = 0, yet the segment crosses the aperture.
+        info.label_plot_pose = Some((DVec3::new(-4.5, 0.5, 0.5), Quat::IDENTITY));
+        info.current_plot_pose = Some((DVec3::new(-34.5, 0.5, 0.5), Quat::IDENTITY));
+        let tip = IVec3::new(20, 0, 0);
+        assert!(pieces.mounted_may_be(&info, Some(DVec3::new(100.0, 0.0, 0.0)), 1, tip));
+        assert!(pieces.mounted_may_be(&info, Some(DVec3::new(-500.0, 80.0, 20.0)), 1, tip));
+
+        // Far lateral block (20, 30, 0) misses the aperture rectangle (half_w = 5, BAND = 8 -> 13).
+        let lateral_miss = IVec3::new(20, 30, 0);
+        assert!(!pieces.mounted_may_be(&info, Some(DVec3::ZERO), 1, lateral_miss));
+
+        // Already-transferred block (label = 1) far behind the exit portal always passes for piece 1.
+        info.contraption_labels.insert((0, 0, 0), 1);
+        info.label_plot_pose = Some((DVec3::new(-50.0, 0.5, 0.5), Quat::IDENTITY));
+        info.current_plot_pose = info.label_plot_pose;
+        assert!(pieces.mounted_may_be(&info, Some(DVec3::new(999.0, 0.0, 0.0)), 1, IVec3::ZERO));
+        assert!(!pieces.mounted_may_be(&info, Some(DVec3::new(999.0, 0.0, 0.0)), 0, IVec3::ZERO));
     }
 }

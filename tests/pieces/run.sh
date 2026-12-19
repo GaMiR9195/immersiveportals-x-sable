@@ -11,5 +11,5 @@ if [[ -z "$fastutil" || -z "$joml" ]]; then
   echo "fastutil/JOML not found under $cache (build the mod once or set GRADLE_USER_HOME)" >&2; exit 1
 fi
 mapfile -t fixtures < <(find tests/pieces/fixtures -name '*.java')
-"$JAVAC" --release 21 -cp "$fastutil:$joml" -d "$out" "${fixtures[@]}" src/main/java/ipl/sable/transit/IplPieceMap.java src/main/java/ipl/sable/transit/IplApertureSweep.java tests/pieces/PieceMapTest.java
+"$JAVAC" --release 21 -cp "$fastutil:$joml" -d "$out" "${fixtures[@]}" src/main/java/ipl/sable/transit/IplPieceMap.java src/main/java/ipl/sable/transit/IplApertureSweep.java src/main/java/ipl/sable/transit/IplContraptionShape.java tests/pieces/PieceMapTest.java
 "$JAVA" -cp "$out:$fastutil:$joml" ipl.sable.transit.PieceMapTest

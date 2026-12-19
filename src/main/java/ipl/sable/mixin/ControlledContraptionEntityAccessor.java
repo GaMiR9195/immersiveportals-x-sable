@@ -5,7 +5,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-/** The block a controlled contraption (bearing, piston, pulley) hangs on. */
+/** Access to Create controlled-contraption controller link and sub-tick rotation angles. */
 @Pseudo
 @Mixin(targets = "com.simibubi.create.content.contraptions.ControlledContraptionEntity", remap = false)
 public interface ControlledContraptionEntityAccessor {
@@ -15,4 +15,16 @@ public interface ControlledContraptionEntityAccessor {
 
     @Accessor("controllerPos")
     void ipl$setControllerPos(BlockPos pos);
+
+    @Accessor("angle")
+    float ipl$angle();
+
+    @Accessor("angle")
+    void ipl$setAngle(float angle);
+
+    @Accessor("prevAngle")
+    float ipl$prevAngle();
+
+    @Accessor("prevAngle")
+    void ipl$setPrevAngle(float prevAngle);
 }

@@ -15,6 +15,7 @@ import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
 import ipl.sable.mixin.SubLevelAccessor;
 import ipl.sable.mixin.client.ClientSubLevelAccessor;
 import ipl.sable.mixin.client.SnapshotInterpolatorAccessor;
+import ipl.sable.render.IplContraptionRender;
 import ipl.sable.transit.IplContraptions;
 import ipl.sable.transit.IplGrabLink;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -413,6 +414,7 @@ public final class IplParentDimSync {
         ((SubLevelAccessor) successor).ipl$getPreviousPose().set(last);
         successor.forceUpdateBounds();
         ((ClientSubLevelAccessor) successor).ipl$setLastRenderPosePartialTick(-1.0f);
+        IplContraptionRender.onSubLevelRebased(successor);
     }
 
     /** The ghost's snapshots older than the successor's first one, mapped, lead its buffer. */
@@ -512,7 +514,8 @@ public final class IplParentDimSync {
         Set<UUID> missing = new HashSet<>();
         for (Entity entity : ghost.kept) missing.add(entity.getUUID());
         for (Entity copy : successor.getLevel().entitiesForRendering()) {
-            if (missing.contains(copy.getUUID()) && !copy.isRemoved() && !IplContraptions.isHollow(copy)) {
+            if (missing.contains(copy.getUUID()) && !copy.isRemoved() && IplContraptions.isRenderReady(copy)) {
+                IplContraptionRender.warmRenderData(copy);
                 missing.remove(copy.getUUID());
             }
         }
@@ -562,12 +565,15 @@ public final class IplParentDimSync {
         long frame = qouteall.imm_ptl.core.render.context_management.RenderStates.frameIndex;
         Ghost ghost = ghostOf(sub);
         if (ghost == null) {
-            if (isSuppressedSuccessor(sub)) COPY_DRAWABLE.put(entity.getUUID(), frame);
+            if (isSuppressedSuccessor(sub) && IplContraptions.isRenderReady(entity)) {
+                IplContraptionRender.warmRenderData(entity);
+                COPY_DRAWABLE.put(entity.getUUID(), frame);
+            }
             return;
         }
         if (!ghost.kept.contains(entity)) return;
-        ClientSubLevel successor = IplClientProjections.findClientSub(sub.getUniqueId(), ghost.toDim);
-        if (successor != null && successor.getLevel() == net.minecraft.client.Minecraft.getInstance().level) {
+        Level passLevel = net.minecraft.client.Minecraft.getInstance().level;
+        if (passLevel != null && passLevel.dimension().equals(ghost.toDim)) {
             GHOST_DRAWN.put(entity.getUUID(), frame);
         }
     }
@@ -813,6 +819,7 @@ public final class IplParentDimSync {
             IplStraddleRenderCache.invalidateActivePasses();
             // Rebuild Sable's cached render pose from the separately mapped endpoints.
             ((ClientSubLevelAccessor) clientSubLevel).ipl$setLastRenderPosePartialTick(-1.0f);
+            IplContraptionRender.onSubLevelRebased(clientSubLevel);
             LOG.debug("[IPL-PARENT-SYNC] handoff applied for {} pose=({},{},{})", subLevelId,
                 String.format("%.1f", mappedLogicalPose.position().x()),
                 String.format("%.1f", mappedLogicalPose.position().y()),

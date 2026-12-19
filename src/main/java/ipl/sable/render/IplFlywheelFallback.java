@@ -117,7 +117,7 @@ public final class IplFlywheelFallback {
     /** Whether Flywheel must refuse contraption {@code entity} now: handed to its renderer, or without its structure yet. */
     public static boolean refuses(Entity entity) {
         if (isVetoed(entity)) return true;
-        if (!IplContraptions.isHollow(entity)) return false;
+        if (IplContraptions.isRenderReady(entity)) return false;
         AWAITING_STRUCTURE.add(entity);
         return true;
     }
@@ -125,6 +125,34 @@ public final class IplFlywheelFallback {
     /** Whether Create's renderer draws contraption {@code entity} this frame instead of Flywheel. */
     public static boolean isHanded(Entity entity) {
         return VETOED_ENTITIES.contains(entity) || RETURNING_ENTITIES.contains(entity);
+    }
+
+    /**
+     * True only when Flywheel's backend is active, the contraption is not handed to piece rendering,
+     * and Flywheel's {@code EntityStorage} actually owns a live visual for {@code entity}. When a
+     * ready contraption lacks a Flywheel visual (e.g. fresh cross-dimension arrival or remote portal
+     * world), queues it for Flywheel and returns {@code false} so Create's renderer draws it
+     * immediately without a single missing frame.
+     */
+    public static boolean flywheelDrawsEntity(Entity entity) {
+        if (!BackendManager.isBackendOn() || isHanded(entity)) return false;
+        if (!(entity.level() instanceof ClientLevel level)) return false;
+        VisualizationManagerImpl manager = VisualizationManagerImpl.get(level);
+        if (manager == null) return false;
+        Map<Object, ?> record = entityRecord(manager.entities());
+        if (record.containsKey(entity)) return true;
+        if (!entity.isRemoved() && IplContraptions.isRenderReady(entity)) {
+            manager.entities().queueAdd(entity);
+        }
+        return false;
+    }
+
+    /** Reconciles contraption hand-overs BEFORE Flywheel drains its entity add/remove queues in {@code beginFrame}. */
+    public static void beginVisualizationFrame(@Nullable net.minecraft.world.level.Level rawLevel) {
+        if (!(rawLevel instanceof ClientLevel level) || !BackendManager.isBackendOn()) return;
+        VisualizationManagerImpl manager = VisualizationManagerImpl.get(level);
+        if (manager == null) return;
+        reconcileEntities(level, manager.entities(), IplContraptionRender.wantedByRenderer(level));
     }
 
     /** HEAD {@code EnvironmentStorage.flush()}: the current level's Flywheel draws a frame (its plan is synced). */
@@ -141,14 +169,31 @@ public final class IplFlywheelFallback {
             if (Sable.HELPER.getContainingClient(be) == null && IplPortalModels.isNearOpening(be)) wanted.add(be);
         }
         reconcile(level, visuals, record(storage), wanted);
-        reconcileEntities(level, manager.entities(), IplContraptionRender.wantedByRenderer(level));
+        Set<Entity> wantedEntities = IplContraptionRender.wantedByRenderer(level);
+        reconcileEntities(level, manager.entities(), wantedEntities);
+        hideHandedContraptionEmbeddings(level, wantedEntities);
+    }
+
+    private static void hideHandedContraptionEmbeddings(ClientLevel level, Set<Entity> wantedEntities) {
+        for (Entity entity : wantedEntities) {
+            Object emb = IplContraptionRenderPoses.embeddingOf(entity);
+            if (emb != null) HIDDEN.add(emb);
+        }
+        for (Entity entity : VETOED_ENTITIES) {
+            if (entity.level() != level) continue;
+            Object emb = IplContraptionRenderPoses.embeddingOf(entity);
+            if (emb != null) HIDDEN.add(emb);
+        }
     }
 
     /** {@link #reconcile} for contraption entities. */
     @SuppressWarnings("unchecked")
+    private static Map<Object, ?> entityRecord(VisualManager<Entity> visuals) {
+        return ((FlywheelStorageAccessor) (Object) ((VisualManagerImpl<Entity, ?>) visuals).getStorage()).ipl$visuals();
+    }
+
     private static void reconcileEntities(ClientLevel level, VisualManager<Entity> visuals, Set<Entity> wanted) {
-        Map<Object, ?> record = ((FlywheelStorageAccessor) (Object)
-            ((VisualManagerImpl<Entity, ?>) visuals).getStorage()).ipl$visuals();
+        Map<Object, ?> record = entityRecord(visuals);
         long now = System.nanoTime();
         for (Entity entity : wanted) {
             ENTITY_LAST_WANTED.put(entity, now);
@@ -170,20 +215,17 @@ public final class IplFlywheelFallback {
         if (!AWAITING_STRUCTURE.isEmpty()) {
             for (Entity entity : AWAITING_STRUCTURE) {
                 if (entity.isRemoved()) AWAITING_STRUCTURE.remove(entity);
-                else if (entity.level() == level && !IplContraptions.isHollow(entity)) {
+                else if (entity.level() == level && IplContraptions.isRenderReady(entity)) {
                     AWAITING_STRUCTURE.remove(entity);
                     if (!VETOED_ENTITIES.contains(entity)) RETURNING_ENTITIES.add(entity);
                 }
             }
         }
-        // A visual found in the record draws its first frame after this flush: the renderer draws
-        // it once more, so the hand-back never leaves a frame without the contraption.
         RETURNING_ENTITIES.removeIf(entity -> {
-            if (entity.isRemoved() || IplContraptions.isHollow(entity)) return true;
-            if (entity.level() != level || !record.containsKey(entity)) return false;
-            return !RETURNED.add(entity);
+            if (entity.isRemoved() || !IplContraptions.isRenderReady(entity)) return true;
+            return entity.level() == level && record.containsKey(entity);
         });
-        RETURNED.retainAll(RETURNING_ENTITIES);
+        RETURNED.clear();
         for (Entity entity : RETURNING_ENTITIES) {
             if (entity.level() == level && !record.containsKey(entity)) visuals.queueAdd(entity);
         }

@@ -1,37 +1,13 @@
 # v0.7.0 (WIP)
-Contraptions travel through portals with their ship, 3D models and held weapons cross portals as soon
-as their geometry touches the opening, particles fly through portals, and cameras and portals get along.
-1) **Create contraptions through portals**: windmills, bearings, pistons and other contraptions on a ship
-   are shown on both sides of a portal, cut cleanly at the opening, and collide only where they really
-   are — without brief bumps against blocks behind an entrance or exit portal. Fast passes and
-   spinning parts follow the same rules as the ship's own blocks, so nothing is lost or cut off midway. Rotating bearing heads,
-   shafts and contraption parts stay visible across straddled ships at any distance from the portal frame,
-   and contraptions keep turning smoothly when their ship moves into another dimension, without
-   blinking out or hitching as the ship comes out of the portal.
-2) **Models, long held items, and custom animations through portals**: entities, custom models and
-   animations (EMF / Fresh Animations, ETF, GeckoLib, PlayerAnimator), oversized block models, and long
-   held weapons (in third person or external portal/mirror views) appear on the other side the moment the
-   model itself reaches the portal — cut only through the portal opening, with no lag, no doubled
-   animation cost, and full Iris shader material/emissive support.
-3) **Particles through portals**: smoke, sparks, splashes and modded particles fly through portals and
-   come out on the other side, also into another dimension. A particle in the middle of a portal is
-   shown on both sides, cut exactly at the portal, from any angle, modded ones included.
-4) **Third person and camera mods**: shoulder cameras (Punchy and others), zoom animations when switching
-   views, and custom camera distances pass through portals smoothly, also through several portals in a
-   row and within one dimension, without hiding or fading your player in portal views, getting stuck on blocks behind a portal,
-   jerky view bobbing or a red screen behind menus when the camera is on the other side.
-5) **Contraption stability**: contraptions on ships no longer disappear at crossing flips, late ship
-   packets, or grazing camera angles, and windmills and other kinetic sources keep their speed across
-   dimension moves without snapping back to their assembly angle. A tilted ship leaning on a portal
-   frame no longer freezes the game.
+What's new:
+1) **Create contraptions through portals**: windmills, bearings, pistons, pulleys, gantries and carts on ships cross portals block-by-block just like the ship itself — spinning blades transfer along their true rotation arc, parts passing beside a portal frame stay uncut, exit-side collisions are solid, and flips preserve full ship momentum and visual continuity with both Flywheel and shaders.
+2) **3D models, held weapons, and custom animations through portals**: players, mobs, custom animations (EMF / Fresh Animations, ETF, GeckoLib, PlayerAnimator), and long held items appear on the other side the instant their geometry touches the opening, with full Iris shader support.
+3) **Particles through portals**: vanilla and modded particles fly through portals (including cross-dimension), split cleanly across the opening, and nether portal swirls drift out of the far side.
+4) **Third-person and camera mods**: shoulder cameras, zoom transitions, and view bobbing pass smoothly through single and chained portals without getting caught on blocks behind the portal or hiding your player model.
+5) **Shader & rendering fixes**: no seam or slit on contraptions and models crossing portals under shaders, portals remain visible behind water and stained glass, and biome lighting/fog follow the side the camera is on.
 
-6) **Cleaner portal edges and shaders**: no gap or ragged line where players, mobs or contraptions
-   cross a portal, first-person body mods show your body through portals, purple portal swirls
-   fly into the portal and drift out of the other side, and with shaders portals behind water keep working, biome colours match the side the
-   camera is on, and view bobbing no longer shifts portal views.
-
-Contraptions through portals need the IPSable natives of this version (ABI 10).
-The full list of changes is in `changelog.md`; the deep dive is `README060NEW.md`.
+Contraptions through portals require the IPSable natives bundled with this version (ABI 10).
+Full technical changelog: `changelog.md` · Architecture guide: `README060NEW.md`.
 
 # Immersive Portals × Sable Compatibility Fork
 Version: NeoForge 1.21.1; Targets: Sable 2.0.3+ · Create Aeronautics 1.3.0+ · Create 6.0.10

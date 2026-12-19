@@ -100,6 +100,10 @@ public final class IplShipFlip {
         Vector3d angular = pipeline.getAngularVelocity(ship, new Vector3d());
         Vec3 mappedLin = portal.transformLocalVec(new Vec3(linear.x, linear.y, linear.z));
         Vec3 mappedAng = portal.transformLocalVec(new Vec3(angular.x, angular.y, angular.z));
+        Vec3 mappedLatestLin = portal.transformLocalVec(new Vec3(
+            ship.latestLinearVelocity.x, ship.latestLinearVelocity.y, ship.latestLinearVelocity.z));
+        Vec3 mappedLatestAng = portal.transformLocalVec(new Vec3(
+            ship.latestAngularVelocity.x, ship.latestAngularVelocity.y, ship.latestAngularVelocity.z));
         teleportRiders(ship, level, level, portal, movedRiders);
         pipeline.teleport(ship, mappedPose.position(), mappedPose.orientation());
         ship.logicalPose().set(mappedPose);
@@ -108,6 +112,8 @@ public final class IplShipFlip {
         pipeline.addLinearAndAngularVelocity(ship,
             new Vector3d(mappedLin.x, mappedLin.y, mappedLin.z),
             new Vector3d(mappedAng.x, mappedAng.y, mappedAng.z));
+        ship.latestLinearVelocity.set(mappedLatestLin.x, mappedLatestLin.y, mappedLatestLin.z);
+        ship.latestAngularVelocity.set(mappedLatestAng.x, mappedLatestAng.y, mappedLatestAng.z);
         endSessions(server, uuid, "flip");
         IplStraddleSessionSync.advanceFrame(uuid, portal);
         ship.updateBoundingBox();
@@ -161,6 +167,15 @@ public final class IplShipFlip {
         Vector3d angular = sourcePipeline.getAngularVelocity(ship, new Vector3d());
         Vec3 mappedLin = portal.transformLocalVec(new Vec3(linear.x, linear.y, linear.z));
         Vec3 mappedAng = portal.transformLocalVec(new Vec3(angular.x, angular.y, angular.z));
+        Vec3 mappedLatestLin = portal.transformLocalVec(new Vec3(
+            ship.latestLinearVelocity.x, ship.latestLinearVelocity.y, ship.latestLinearVelocity.z));
+        Vec3 mappedLatestAng = portal.transformLocalVec(new Vec3(
+            ship.latestAngularVelocity.x, ship.latestAngularVelocity.y, ship.latestAngularVelocity.z));
+        Vector3dc srcComSnapshot = ship.getMassTracker().getCenterOfMass() == null
+            ? null : new Vector3d(ship.getMassTracker().getCenterOfMass());
+        double srcMassSnapshot = ship.getMassTracker().getMass();
+        Matrix3d srcInertiaSnapshot = srcComSnapshot == null
+            ? null : new Matrix3d(ship.getMassTracker().getInertiaTensor());
 
         // Frame boundary on the shared timeline, as for a same-dimension handoff: this tick's
         // snapshot (the pose that completed the crossing) is still the old frame.
@@ -182,17 +197,34 @@ public final class IplShipFlip {
             ((SubLevelAccessor) moved).ipl$getPreviousPose().set(previous);
             if (ship.getName() != null) moved.setName(ship.getName());
             if (ship.getUserDataTag() != null) moved.setUserDataTag(ship.getUserDataTag().copy());
-            seedMassBaseline(ship, moved, slotDeltaX, slotDeltaZ);
+            applyMassBaseline(moved, srcComSnapshot, srcMassSnapshot, srcInertiaSnapshot, slotDeltaX, slotDeltaZ);
             IplTransitOps.copyPlotBlocks(ship.getPlot(), moved.getPlot(), sourceLevel, destination);
-            IplPlotEntityTransit.moveAll(ship, moved, sourceLevel, destination);
-            // Mass with the contraptions again (the seeded baseline): the velocity below applies
-            // at the source's centre of mass, and the first step moves the whole body.
+            var preparedTransit = IplPlotEntityTransit.moveToPlot(ship, moved, sourceLevel, destination);
+
+            // Re-anchor pose and merged mass baseline now that both hull blocks and contraptions
+            // are on the destination plot, undoing any hull-only COM drift during block placement.
+            PhysicsPipeline destPipeline = destContainer.physicsSystem().getPipeline();
+            destPipeline.teleport(moved, start.position(), start.orientation());
+            moved.logicalPose().set(start);
+            ((SubLevelAccessor) moved).ipl$getPreviousPose().set(previous);
+            applyMassBaseline(moved, srcComSnapshot, srcMassSnapshot, srcInertiaSnapshot, slotDeltaX, slotDeltaZ);
             moved.updateMergedMassData(1.0f);
+            Vector3dc mergedCom = moved.getMassTracker().getCenterOfMass();
+            if (mergedCom != null) {
+                moved.logicalPose().rotationPoint().set(mergedCom);
+                destPipeline.onStatsChanged(moved);
+            }
+
+            IplPlotEntityTransit.activatePhysics(preparedTransit, moved, destination);
+            destPipeline.resetVelocity(moved);
             if (mappedLin.lengthSqr() > 1e-12 || mappedAng.lengthSqr() > 1e-12) {
-                destContainer.physicsSystem().getPipeline().addLinearAndAngularVelocity(moved,
+                destPipeline.addLinearAndAngularVelocity(moved,
                     new Vector3d(mappedLin.x, mappedLin.y, mappedLin.z),
                     new Vector3d(mappedAng.x, mappedAng.y, mappedAng.z));
             }
+            moved.latestLinearVelocity.set(mappedLatestLin.x, mappedLatestLin.y, mappedLatestLin.z);
+            moved.latestAngularVelocity.set(mappedLatestAng.x, mappedLatestAng.y, mappedLatestAng.z);
+            moved.updateBoundingBox();
             // Staff joints on the source body go while it is still valid; the sessions stay.
             IplGrabChain.beforeCrossMove(ship);
             sourceContainer.removeSubLevel(ship, SubLevelRemovalReason.REMOVED);
@@ -236,16 +268,14 @@ public final class IplShipFlip {
         IplStraddleSessionSync.forgetAllFor(uuid);
     }
 
-    /** See {@link MergedMassTrackerAccessor}: the copy must not re-base the rotation point. */
-    private static void seedMassBaseline(ServerSubLevel source, ServerSubLevel target, double dx, double dz) {
-        if (!(source.getMassTracker() instanceof MergedMassTracker src)
-            || !(target.getMassTracker() instanceof MergedMassTracker dst)) return;
-        Vector3dc com = src.getCenterOfMass();
-        if (com == null) return;
+    /** Seeds the merged mass tracker baseline so initial assembly does not shift the body pose. */
+    private static void applyMassBaseline(ServerSubLevel target, @Nullable Vector3dc com, double mass,
+                                          @Nullable Matrix3d inertia, double dx, double dz) {
+        if (com == null || inertia == null || !(target.getMassTracker() instanceof MergedMassTracker dst)) return;
         MergedMassTrackerAccessor access = (MergedMassTrackerAccessor) (Object) dst;
         access.ipl$setLastCenterOfMass(new Vector3d(com).add(dx, 0.0, dz));
-        access.ipl$setLastInertiaTensor(new Matrix3d(src.getInertiaTensor()));
-        access.ipl$setLastMass(src.getMass());
+        access.ipl$setLastInertiaTensor(new Matrix3d(inertia));
+        access.ipl$setLastMass(mass);
     }
 
 

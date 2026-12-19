@@ -136,10 +136,12 @@ private static void settleUnprobed(ServerSubLevel ship, int tick) {
             return label -> label == parent || body.inSubtree(label, node);
         }
 
-        /** Material of this edge has a block in the aperture slab: the body is cut there. */
+        /** Material of this edge has a block in the aperture slab or a contraption spanning it. */
         boolean occupied(IplTransitPath path) {
             int node = node(path);
-            return node > 0 && material.occupies(edgeMaterial(node), aperture(path), SLAB, SLAB);
+            if (node <= 0) return false;
+            int parent = body.parent[node];
+            return material.spansAperture(l -> l == parent, l -> body.inSubtree(l, node), aperture(path), SLAB, SLAB);
         }
 
         boolean subtreeOccupied(IplTransitPath path) {
@@ -274,7 +276,7 @@ private static void settleUnprobed(ServerSubLevel ship, int tick) {
                 if (kept >= passed) {
                     for (int l = 0; l < material.counts.length; l++)
                         if (l != parent && body.inSubtree(l, node)) material.move(l, parent);
-                } else {
+                } else if (!material.hasEntrySideMaterialOver(parent, aperture(path), SLAB)) {
                     material.move(parent, node);
                 }
             }

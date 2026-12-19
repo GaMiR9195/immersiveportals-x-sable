@@ -306,7 +306,21 @@ public final class IplPieceTracker {
 
     static void repaired(Body body, ServerSubLevel ship, int tick) {
         settleCounts(body, ship);
+        refreshWatchCuts(body, ship, tick);
         body.pendingFlip = flipChoice(body, ship, tick);
+    }
+
+    private static void refreshWatchCuts(Body body, ServerSubLevel ship, int tick) {
+        for (int node : body.liveNodes()) {
+            if (node == IplPieceMap.NATIVE) continue;
+            Watch watch = body.edgeWatch(node);
+            if (watch == null || watch.plot == null) continue;
+            int parent = body.parent[node];
+            Sweep current = sweep(body, ship.getPlot(), watch.plot, watch.plot, watch.zone, parent, node);
+            int mounted = IplContraptionMaterial.touch(ship, body.map, parent, node, watch.plot);
+            watch.cut = current.cut || (mounted & IplContraptionMaterial.CUT) != 0;
+            watch.seenTick = tick;
+        }
     }
 
     /** Raw observation only; the controller prepares the whole group before uploading edges. */
@@ -357,7 +371,6 @@ private static void sampleUnprobed(Body body, ServerSubLevel ship, int tick) {
             sweepAll(body, ship, tick, observed, fraction, (double)(i-1)/slices);
             body.sampledPose = observed;
         }
-        settleContraptionStrays(body, ship, tick);
         IplContraptionMaterial.sampled(ship, body.map);
         body.sampledMappings.clear();
         for (int node : body.liveNodes()) {
@@ -417,16 +430,6 @@ private static void sampleUnprobed(Body body, ServerSubLevel ship, int tick) {
             if (node <= 0 || key.equals(body.keys[node])) continue;
             body.keys[node] = key;
             body.parent[node] = key.isRoot() ? IplPieceMap.NATIVE : IplAtlasStraddleSession.sessionNode(key.parent());
-        }
-    }
-
-    /** Contraption labels checked against where their blocks stand, at every edge seen this sample. */
-    private static void settleContraptionStrays(Body body, ServerSubLevel ship, int tick) {
-        for (int n = 1; n <= IplPieceMap.MAX_PIECE; n++) {
-            if (body.keys[n] == null) continue;
-            Watch watch = body.edgeWatch(n);
-            if (watch == null || watch.plot == null || watch.seenTick != tick) continue;
-            IplContraptionMaterial.settleStrays(ship, body.map, body.parent[n], n, watch.plot);
         }
     }
 
@@ -901,7 +904,6 @@ private static void pushEdgesUnprobed(Body body, ServerSubLevel ship) {
                 p.wx(), p.wy(), p.wz(), p.halfW(), p.hx(), p.hy(), p.hz(), p.halfH()});
         }
         body.map.setEdges(edges.toArray(new IplPieceMap.Edge[0]));
-        IplContraptionMaterial.pushNatives(ship, body.map);
         long scene = IplScenes.sceneHandle(ship.getLevel());
         int bodyId = Rapier3D.getID(ship);
         if (scene == 0 || bodyId < 0 || !IplRapierNatives.piecesSupported()) return;
@@ -916,10 +918,12 @@ private static void pushEdgesUnprobed(Body body, ServerSubLevel ship) {
         }
         if (!body.hasSessions() && body.map.isEmpty()) {
             clearNativePieces(body);
+            IplContraptionMaterial.invalidateNatives(ship);
             body.unpushed.clear();
             body.fullPush = false;
             return;
         }
+        boolean forceContraptionPush = body.fullPush;
         if (body.fullPush) {
             body.unpushed.addAll(body.map.sectionKeys());
             body.fullPush = false;
@@ -930,6 +934,7 @@ private static void pushEdgesUnprobed(Body body, ServerSubLevel ship) {
                 body.map.section(key));
         }
         body.unpushed.clear();
+        IplContraptionMaterial.pushNatives(ship, body.map, forceContraptionPush);
         int stride = IplRapierNatives.nativeEdgeStride();
         double[] packed = new double[world.size() * stride];
         for (int i = 0; i < world.size(); i++) {

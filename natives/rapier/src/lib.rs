@@ -77,9 +77,12 @@ pub struct ActiveLevelColliderInfo {
     /// Kinematic contraption: piece of each of its blocks that is not native, by contraption-local
     /// block position (`setContraptionLabels`).
     pub contraption_labels: HashMap<(i32, i32, i32), u8>,
-    /// Kinematic contraption: its place on the body's rigid body when the body's labels were
-    /// made (`setPieceEdges`); the start of the crossings its blocks make within a step.
-    pub label_pose: Option<rapier3d::math::Pose>,
+    /// Kinematic contraption: latest center-of-mass offset from parent COM and local-to-plot orientation.
+    pub rel_com_pose: Option<(DVec3, Quat)>,
+    /// Kinematic contraption: current center-of-mass and orientation in parent plot coordinates.
+    pub current_plot_pose: Option<(DVec3, Quat)>,
+    /// Kinematic contraption: plot-space pose when `contraption_labels` and piece edges were sampled.
+    pub label_plot_pose: Option<(DVec3, Quat)>,
 }
 
 impl ChunkAccess for ActiveLevelColliderInfo {
@@ -118,8 +121,16 @@ impl ActiveLevelColliderInfo {
             mounted: Vec::new(),
             image_links: HashMap::new(),
             contraption_labels: HashMap::new(),
-            label_pose: None,
+            rel_com_pose: None,
+            current_plot_pose: None,
+            label_plot_pose: None,
         }
+    }
+
+    #[inline]
+    pub fn plot_block_centre(pose: (DVec3, Quat), own_com: DVec3, block: IVec3) -> DVec3 {
+        let local = (block.as_dvec3() + DVec3::splat(0.5) - own_com).as_vec3();
+        pose.0 + (pose.1 * local).as_dvec3()
     }
 
     pub fn has_own_chunks(&self) -> bool {
@@ -660,13 +671,25 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_set
 ) {
     with_handle(handle, |scene| {
         let mut sable_data = scene.sable_data.write().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let info = sable_data
+        let new_com = DVec3::new(x, y, z);
+        let Some(info) = sable_data
             .level_colliders
             .get_mut(&(id as LevelColliderID))
-            .unwrap();
-        info.center_of_mass = Some(DVec3::new(x, y, z));
+        else {
+            return;
+        };
+        info.center_of_mass = Some(new_com);
+        let mounted = info.mounted.clone();
         let mut sim_data = scene.sim_data.write().unwrap_or_else(std::sync::PoisonError::into_inner);
         update_collider_aabb(&mut sim_data, info);
+        for cid in mounted {
+            if let Some(contraption) = sable_data.level_colliders.get_mut(&cid)
+                && contraption.current_plot_pose.is_none()
+                && let Some((rel, rot)) = contraption.rel_com_pose
+            {
+                contraption.current_plot_pose = Some((new_com + rel, rot));
+            }
+        }
     })
 }
 

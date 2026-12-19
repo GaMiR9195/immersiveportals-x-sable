@@ -4,11 +4,14 @@ import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
 import com.simibubi.create.content.contraptions.Contraption;
 import com.simibubi.create.content.contraptions.ControlledContraptionEntity;
 import com.simibubi.create.content.contraptions.IControlContraption;
+import com.simibubi.create.content.contraptions.OrientedContraptionEntity;
+import ipl.sable.mixin.AbstractContraptionEntityAccessor;
 import ipl.sable.mixin.ContraptionColliderInvoker;
 import ipl.sable.mixin.ControlledContraptionEntityAccessor;
 import ipl.sable.transit.IplContraptionKind;
 import ipl.sable.transit.IplContraptionShape;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
@@ -17,26 +20,70 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.WeakHashMap;
 
-/** Create's contraptions as an {@link IplContraptionKind}; loaded only with Create. */
+/** Create contraption integration: active block shapes, continuous unwrapped rotation, and state transfer. */
 public final class IplCreateContraptions implements IplContraptionKind {
 
     public static final IplContraptionKind KIND = new IplCreateContraptions();
 
-    /** How far from its anchor a contraption that is not controlled by a block looks for its holder. */
     private static final int HOLDER_SEARCH = 2;
-    /** Half diagonal of a block. */
     private static final double BLOCK_CORNER = 0.8660254037844386;
     private static final Vec3 ANCHOR_CENTRE = new Vec3(0.5, 0.5, 0.5);
 
-    /** {@code radius}: farthest block corner from the centre of the contraption's anchor block. */
     private record Blocks(int size, BlockPos[] positions, double radius) {}
 
-    /** Non-air local positions per contraption; contraption block maps change only on (re)assembly. Any thread. */
+    private static final class AngleTracker {
+        Direction.Axis axis;
+        double lastWrapped;
+        double cumulative;
+
+        synchronized double observe(Direction.Axis currentAxis, double wrappedRadians) {
+            if (axis != currentAxis) {
+                axis = currentAxis;
+                lastWrapped = wrappedRadians;
+                cumulative = wrappedRadians;
+                return cumulative;
+            }
+            double delta = wrapRadians(wrappedRadians - lastWrapped);
+            lastWrapped = wrappedRadians;
+            cumulative += delta;
+            return cumulative;
+        }
+
+        synchronized AngleSnapshot snapshot() {
+            return new AngleSnapshot(axis, lastWrapped, cumulative);
+        }
+
+        synchronized void restore(AngleSnapshot snap) {
+            this.axis = snap.axis();
+            this.lastWrapped = snap.lastWrapped();
+            this.cumulative = snap.cumulative();
+        }
+    }
+
+    private record AngleSnapshot(@Nullable Direction.Axis axis, double lastWrapped, double cumulative) {}
+
+    private record TransferState(
+        double xo, double yo, double zo,
+        double xOld, double yOld, double zOld,
+        int tickCount,
+        Vec3 deltaMovement,
+        boolean prevPosInvalid,
+        @Nullable BlockPos controllerPos,
+        float prevAngle, float angle,
+        float prevYaw, float yaw, float targetYaw,
+        float prevPitch, float pitch,
+        Map<UUID, Integer> seatMapping,
+        @Nullable AngleSnapshot angleSnapshot
+    ) {}
+
     private static final Map<Contraption, Blocks> BLOCKS = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<Entity, AngleTracker> ANGLES = Collections.synchronizedMap(new WeakHashMap<>());
 
     private IplCreateContraptions() {}
 
@@ -51,27 +98,92 @@ public final class IplCreateContraptions implements IplContraptionKind {
     }
 
     @Override
+    public boolean isRenderReady(Entity entity) {
+        AbstractContraptionEntity c = (AbstractContraptionEntity) entity;
+        if (c.getContraption() == null || !c.isAliveOrStale()) return false;
+        if (!c.isReadyForRender() && c.level().isClientSide()) {
+            ((AbstractContraptionEntityAccessor) c).ipl$contraptionInitialize();
+        }
+        return c.isReadyForRender();
+    }
+
+    @Override
+    public void recordPoseSample(Entity entity, float partialTick) {
+        if (!(entity instanceof ControlledContraptionEntity controlled) || controlled.getContraption() == null) return;
+        Direction.Axis axis = controlled.getRotationAxis();
+        if (axis == null) return;
+        Vec3 current = controlled.toGlobalVector(Vec3.ZERO, partialTick);
+        Vec3 ex = controlled.toGlobalVector(new Vec3(1, 0, 0), partialTick).subtract(current);
+        Vec3 ey = controlled.toGlobalVector(new Vec3(0, 1, 0), partialTick).subtract(current);
+        Vec3 ez = controlled.toGlobalVector(new Vec3(0, 0, 1), partialTick).subtract(current);
+        trackerOf(controlled).observe(axis, axialAngleRadians(axis, ex, ey, ez));
+    }
+
+    @Override
     @Nullable
     public IplContraptionShape shape(Entity entity, float partialTick) {
         AbstractContraptionEntity c = (AbstractContraptionEntity) entity;
-        if (c.getContraption() == null) return null;
-        BlockPos[] blocks = blocksOf(c.getContraption()).positions();
+        Contraption contraption = c.getContraption();
+        if (contraption == null) return null;
+        BlockPos[] blocks = blocksOf(contraption).positions();
         if (blocks.length == 0) return null;
-        // toGlobalVector is affine: the image of the origin and of the unit axes is the whole transform.
-        // It turns by partialTick but stands at the current anchor: the anchor is interpolated here, as
-        // Sable places the contraption (pistons, gantries and carts move their anchor).
+
         Vec3 current = c.toGlobalVector(Vec3.ZERO, partialTick);
         Vec3 o = c.toGlobalVector(Vec3.ZERO, partialTick, true).lerp(current, partialTick);
         Vec3 ex = c.toGlobalVector(new Vec3(1, 0, 0), partialTick).subtract(current);
         Vec3 ey = c.toGlobalVector(new Vec3(0, 1, 0), partialTick).subtract(current);
         Vec3 ez = c.toGlobalVector(new Vec3(0, 0, 1), partialTick).subtract(current);
-        double[] frame = {o.x, o.y, o.z, ex.x, ex.y, ex.z, ey.x, ey.y, ey.z, ez.x, ez.y, ez.z};
-        Vec3 anchor = o.add(ex.add(ey).add(ez).scale(0.5));
-        BlockPos holder = holderOf(c, anchor);
-        double[] sweepCentre = c instanceof ControlledContraptionEntity controlled && controlled.getRotationAxis() != null
-            ? new double[]{anchor.x, anchor.y, anchor.z} : null;
+        Vec3 pivot = o.add(ex.add(ey).add(ez).scale(0.5));
+
+        double ax = 0.0, ay = 0.0, az = 0.0;
+        double cumulative = Double.NaN;
+        boolean rotating = c instanceof OrientedContraptionEntity;
+
+        if (c instanceof ControlledContraptionEntity controlled) {
+            Direction.Axis axis = controlled.getRotationAxis();
+            if (axis != null) {
+                rotating = true;
+                ax = axis == Direction.Axis.X ? 1.0 : 0.0;
+                ay = axis == Direction.Axis.Y ? 1.0 : 0.0;
+                az = axis == Direction.Axis.Z ? 1.0 : 0.0;
+                cumulative = trackerOf(controlled).observe(axis, axialAngleRadians(axis, ex, ey, ez));
+            } else {
+                cumulative = 0.0;
+            }
+        }
+
+        double[] frame = {
+            o.x, o.y, o.z,
+            ex.x, ex.y, ex.z,
+            ey.x, ey.y, ey.z,
+            ez.x, ez.y, ez.z,
+            pivot.x, pivot.y, pivot.z,
+            ax, ay, az,
+            cumulative
+        };
+        BlockPos holder = holderOf(c, pivot);
         return IplContraptionShape.of(entity, holder.getX() + 0.5, holder.getY() + 0.5, holder.getZ() + 0.5,
-            blocks, frame, sweepCentre);
+            blocks, frame, rotating);
+    }
+
+    private static AngleTracker trackerOf(Entity entity) {
+        return ANGLES.computeIfAbsent(entity, ignored -> new AngleTracker());
+    }
+
+    /** Right-handed rotation angle in (-pi, pi] around the given cardinal plot axis. */
+    private static double axialAngleRadians(Direction.Axis axis, Vec3 ex, Vec3 ey, Vec3 ez) {
+        return switch (axis) {
+            case X -> Math.atan2(ey.z, ey.y);
+            case Y -> Math.atan2(ez.x, ez.z);
+            case Z -> Math.atan2(ex.y, ex.x);
+        };
+    }
+
+    private static double wrapRadians(double angle) {
+        double twoPi = Math.PI * 2.0;
+        double wrapped = (angle + Math.PI) % twoPi;
+        if (wrapped < 0.0) wrapped += twoPi;
+        return wrapped - Math.PI;
     }
 
     @Override
@@ -79,14 +191,106 @@ public final class IplCreateContraptions implements IplContraptionKind {
         ContraptionColliderInvoker.ipl$collideEntities((AbstractContraptionEntity) entity);
     }
 
-    /**
-     * Moves the controller of a controlled contraption by {@code (dx, 0, dz)} with its plot. Must run
-     * before the contraption enters its new level: clients get the controller from its spawn data
-     * only, and one left behind made the client hang the contraption on a block of the old plot.
-     */
+    @Override
+    public void prepareCrossDimRemoval(Entity entity) {
+        if (entity instanceof AbstractContraptionEntityAccessor access) {
+            access.ipl$setSkipActorStop(true);
+        }
+    }
+
+    @Override
+    @Nullable
+    public Object captureTransferState(Entity entity) {
+        if (!(entity instanceof AbstractContraptionEntity c)) return null;
+        AbstractContraptionEntityAccessor base = (AbstractContraptionEntityAccessor) c;
+        BlockPos controllerPos = null;
+        float prevAngle = 0.0f, angle = 0.0f;
+        if (c instanceof ControlledContraptionEntityAccessor controlled) {
+            controllerPos = controlled.ipl$controllerPos();
+            prevAngle = controlled.ipl$prevAngle();
+            angle = controlled.ipl$angle();
+        }
+        float prevYaw = 0.0f, yaw = 0.0f, targetYaw = 0.0f, prevPitch = 0.0f, pitch = 0.0f;
+        if (c instanceof OrientedContraptionEntity oriented) {
+            prevYaw = oriented.prevYaw;
+            yaw = oriented.yaw;
+            targetYaw = oriented.targetYaw;
+            prevPitch = oriented.prevPitch;
+            pitch = oriented.pitch;
+        }
+        Contraption contraption = c.getContraption();
+        Map<UUID, Integer> seats = contraption == null ? Map.of() : new HashMap<>(contraption.getSeatMapping());
+        AngleTracker tracker = ANGLES.get(c);
+        return new TransferState(
+            c.xo, c.yo, c.zo,
+            c.xOld, c.yOld, c.zOld,
+            c.tickCount,
+            c.getDeltaMovement(),
+            base.ipl$prevPosInvalid(),
+            controllerPos,
+            prevAngle, angle,
+            prevYaw, yaw, targetYaw,
+            prevPitch, pitch,
+            seats,
+            tracker == null ? null : tracker.snapshot()
+        );
+    }
+
+    @Override
+    public boolean applyTransferState(Entity moved, @Nullable Object rawState, int dx, int dz) {
+        if (!(moved instanceof AbstractContraptionEntity c) || !(rawState instanceof TransferState state)) {
+            return attachController(moved);
+        }
+        AbstractContraptionEntityAccessor base = (AbstractContraptionEntityAccessor) c;
+        if (c instanceof ControlledContraptionEntityAccessor controlled) {
+            if (state.controllerPos() != null) {
+                controlled.ipl$setControllerPos(state.controllerPos().offset(dx, 0, dz));
+            }
+            controlled.ipl$setAngle(state.angle());
+            controlled.ipl$setPrevAngle(state.prevAngle());
+        }
+        if (c instanceof OrientedContraptionEntity oriented) {
+            oriented.yaw = state.yaw();
+            oriented.prevYaw = state.prevYaw();
+            oriented.targetYaw = state.targetYaw();
+            oriented.pitch = state.pitch();
+            oriented.prevPitch = state.prevPitch();
+        }
+        Contraption contraption = c.getContraption();
+        if (contraption != null) {
+            if (contraption.anchor != null && (dx != 0 || dz != 0)) {
+                contraption.anchor = contraption.anchor.offset(dx, 0, dz);
+            }
+            contraption.getSeatMapping().clear();
+            contraption.getSeatMapping().putAll(state.seatMapping());
+            if (!base.ipl$initialized()) {
+                base.ipl$contraptionInitialize();
+            }
+        }
+        boolean attached = attachController(c);
+        // Re-apply continuous anchor/rotation history after attachController in case controller.attach called setPos.
+        c.xo = state.xo() + dx;
+        c.yo = state.yo();
+        c.zo = state.zo() + dz;
+        c.xOld = state.xOld() + dx;
+        c.yOld = state.yOld();
+        c.zOld = state.zOld() + dz;
+        c.tickCount = state.tickCount();
+        c.setContraptionMotion(state.deltaMovement());
+        base.ipl$setPrevPosInvalid(state.prevPosInvalid());
+        if (c instanceof ControlledContraptionEntityAccessor controlled) {
+            controlled.ipl$setAngle(state.angle());
+            controlled.ipl$setPrevAngle(state.prevAngle());
+        }
+        if (state.angleSnapshot() != null) {
+            trackerOf(c).restore(state.angleSnapshot());
+        }
+        return attached;
+    }
+
     @Override
     public boolean shiftController(Entity entity, int dx, int dz) {
-        if (!(entity instanceof ControlledContraptionEntity) || dx == 0 && dz == 0) return false;
+        if (!(entity instanceof ControlledContraptionEntity) || (dx == 0 && dz == 0)) return false;
         ControlledContraptionEntityAccessor access = (ControlledContraptionEntityAccessor) entity;
         BlockPos controller = access.ipl$controllerPos();
         if (controller == null) return false;
@@ -94,7 +298,6 @@ public final class IplCreateContraptions implements IplContraptionKind {
         return true;
     }
 
-    /** A moved controlled contraption is attached to its controller, which drives it again at once. */
     @Override
     public boolean attachController(Entity entity) {
         if (!(entity instanceof ControlledContraptionEntity contraption)) return false;
@@ -105,7 +308,6 @@ public final class IplCreateContraptions implements IplContraptionKind {
         return true;
     }
 
-    /** A sphere around the anchor block holding every block in any angle, without walking the blocks. */
     @Override
     @Nullable
     public double[] reach(Entity entity) {
@@ -135,7 +337,6 @@ public final class IplCreateContraptions implements IplContraptionKind {
         return blocks;
     }
 
-    /** The body block a contraption hangs on: its controller, else the solid block nearest its anchor. */
     private static BlockPos holderOf(AbstractContraptionEntity contraption, Vec3 anchor) {
         if (contraption instanceof ControlledContraptionEntity) {
             BlockPos controller = ((ControlledContraptionEntityAccessor) contraption).ipl$controllerPos();

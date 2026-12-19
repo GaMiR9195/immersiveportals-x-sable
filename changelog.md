@@ -6,235 +6,73 @@ and this project tries to adhere to [Semantic Versioning](https://semver.org/spe
 
 ## [0.7.0]
 
-Create contraptions on ships go through portals with their ship, entity and held-item models cross
-portals by their rendered geometry, particles fly through portals, and every camera works with portals.
+Create contraptions on ships cross portals with their ship, 3D entity and held-item models cross
+portals by their rendered geometry, particles travel through portals, and third-person cameras work cleanly across portals.
 
 ### Added
 
-- **Create contraptions through portals** (natives ABI 10). A contraption on a ship (bearing, windmill,
-  piston, pulley, gantry, cart) lives on the ship's projections, like its blocks, until the whole ship
-  flips.
-  - Pieces: contraption blocks carry piece labels like the ship's voxels, in the ship's label map
-    (`IplPieceMap.contraptionLabels`, by contraption UUID and local block position), and follow the
-    voxels' rules: a block changes piece only when its centre passes the portal rectangle, and only a
-    block on its piece's side of the plane, inside the rectangle, is cut by it, so a block that goes
-    around the frame stays whole on its side. Crossings are swept like the voxels': the aperture is taken into the
-    contraption's own block frame, where its blocks stand still, and swept past them in short turns
-    (`IplContraptionShape.sweep`), at every physics sample, in time order with the voxels' crossings,
-    at the pose the natives hold the contraption in (`IplContraptionMaterial`, Sable moves it per
-    substep between two ticks). Each contraption keeps
-    the frame it stood in when its labels were made (`IplPieceMap.contraptionFrame`, synced with the
-    labels): until the next labels, physics, entity collision and rendering carry every block through
-    the openings it passed since (`IplContraptionShape.split`), a turning part along its arc, not the chord
-    (`IplContraptionShape.Motion`), so a fast turning part never lags
-    behind its labels. A new contraption starts in the piece of the block it hangs on. The labels end
-    and flip with the ship's and reach the natives through `setContraptionLabels`.
-  - Physics: every image of the ship carries an image of the contraption at its place on the ship
-    (created, moved and removed by the natives with the ship's images). Apertures and labels are
-    sampled right before each armed Rapier substep after every chart pushes its kinematic contraption
-    poses (`IplFusedStep.beforeArmedStep`), manifold voxel indices persist across steps without
-    aliasing, and each collider keeps only the contacts of the blocks in its piece (`hooks.rs`,
-    `IplPieces::classify_mounted`), ignoring terrain, sub-voxel shapes and bodies occluded behind an
-    entrance or exit opening while keeping portal frames solid.
-  - Sessions: contraption blocks are material of their piece under the voxels' rules. A block
-    opens its session when it crosses the opening, like a voxel (`IplContraptionMaterial.crossings`); blocks
-    count in every piece's material (`tally`, `IplMaterialSnapshot`), so a session stays open while
-    they lie in its opening or the ship is split across it, settlement repairs, rejoins and collects
-    them with the voxels, and the flip waits for blocks that have not passed the plane yet and for
-    blocks still lying across the opening, so none is cut off or left inside the terrain behind the
-    exit; a block that went past the plane beside the frame keeps nobody waiting. Labels of a
-    contraption gone from the ship are dropped. Destination terrain is pre-warmed and loaded for
-    physics under the whole reach of approaching and crossing contraptions.
-  - Entities: Create's contraption collision runs once per piece, at the piece's pose, against the
-    entities of the piece's level and the blocks of that piece only; a block lying across the
-    opening collides on each side only with its part on that side, cut at the plane
-    (`IplContraptionCollision`, `IplBoxCut`). The player collides with the part that came through a
-    portal, also when the ship's level is another dimension, and is not pushed by the part that is
-    gone.
-  - Rendering: each piece of the ship draws its part of the contraption at its pose, cut by the plane
-    of the opening, like the ship's own blocks (`IplContraptionShape.split`, `IplContraptionRender`),
-    with Create's renderer in any dimension: Flywheel hands over every contraption of a ship in a
-    portal, and one approaching an opening before it gets there.
-  - Moving to another dimension: plot entities move with the ship (`IplPlotEntityTransit`);
-    contraptions keep their controller when the ship gets another plot slot (it is moved before the
-    contraption is sent, so clients hang it on the same block as the server) and are driven by it at
-    once, a moved contraption starts at rest at its angle, mobs riding them move with them, and the
-    ship's ghost on the client keeps its contraptions until the moved ship takes over, once their copies
-    have arrived with their structure (`contraptionsArrived`); the moved ship shows
-    them only then, like its blocks (`IplParentDimSync.keepWithGhost`). Create's renderer draws the copies
-    until Flywheel has drawn their visual once (one frame of both, never one of neither); a kept
-    contraption whose controller is gone keeps turning at its last rate until the hand-over
-    (`KeptContraptionTickMixin`), and one that vanished early lets its copy show at once. A moved
-    contraption joins the successor's plot and physics at once, not at its first tick: the
-    successor's first step has the contraption's collider and mass, so a dragged or driven ship
-    keeps its speed through the exit (`IplPlotEntityTransit.joinBodyNow`).
-  - Performance: the per-tick portal lookup of every ship bounds its contraptions by a cached
-    radius around their anchor instead of walking their blocks (`IplContraptionKind.reach`); a
-    contraption's blocks are placed once per pose it takes, only for ships near a portal.
-  - Other mods: contraptions are a registry of kinds (`IplContraptions.register`,
-    `IplContraptionKind`); Create's is one. A kind reports a structure's blocks, local frame and
-    reach, and pieces, sessions, collision and rendering handle it like Create's.
+- **Create contraptions through portals** (natives ABI 10). Mounted contraptions (bearings, windmills,
+  clockwork bearings, pistons, pulleys, gantries, carts, and stabilized sub-contraptions) cross portals
+  by the same finite-aperture piece rules as sub-levels (`IplContraptions`, `IplContraptionKind`).
+  - **Active-block rotational sweep**: tracks real assembled contraption blocks in `IplPieceMap` together
+    with their 19-double local-to-plot frame, pivot, and unwrapped continuous rotation angle
+    (`IplContraptionShape`, `IplCreateContraptions`). Crossings are swept along each block's true circular
+    arc at the exact pose held by Rapier per substep (`IplContraptionMaterial`, `IplFusedStep`), keeping
+    blocks that swing around a freestanding portal frame whole on their own side.
+  - **Physics superposition & entity collision**: contraption image colliders mirror every straddle session
+    in the shared Atlas world (`contraptions.rs`, `ipl_ext.rs`, `hooks.rs`) using parent-COM-invariant
+    plot poses and swept broad-phase bounds so contacts survive exclusively on each block's owning piece.
+    Create entity collision (`IplContraptionCollision`, `IplBoxCut`) runs per piece in each destination level.
+  - **Session settlement & inertia-preserving flip**: structural aperture-span and entry-side clearance checks
+    (`IplMaterialSnapshot`, `IplSessionLifecycle`, `IplPieceTracker`) hold flips until every rotated block
+    corner clears the portal. Cross-dimension flips (`IplPlotEntityTransit`, `IplShipFlip`) relocate plot
+    entity hierarchies in two phases — preserving UUIDs, controller attachments, passenger/sub-contraption
+    links, sub-tick rotation continuity, merged centre of mass, and linear/angular inertia.
+  - **Per-piece rendering & zero-gap visual handoff**: straddling contraptions render cached per-piece block
+    buffers, block entities, and actors (`IplContraptionPieceRenderer`, `IplContraptionRender`) while
+    preserving the pass-opening shader slit fix (`FrontClipping`). Flywheel hand-over reconciles before
+    `beginFrame`, seeds per-level sub-level poses on visual construction and handoffs
+    (`IplContraptionRenderPoses`), falls back to direct rendering whenever a live Flywheel visual is absent
+    (`IplFlywheelFallback`), and retains transit-ghost projections until successor copies are initialized
+    and drawable (`IplParentDimSync`).
 - **Geometry-driven cross-portal model routing** (`IplEntityPortalModels`, `IplPortalModels`). Entities,
   long held items, custom models and animations (EMF, ETF, GeckoLib, PlayerAnimator, Display entities),
-  and block entities with under-reported render bounds trigger cross-portal routing as soon as their
-  rendered geometry reaches a portal opening.
-  - Candidate models near openings are recorded once per render frame in their home world space (no
-    duplicate `EntityRenderer` runs or double-ticked animations, zero frame lag across portal passes)
-    and cut across finite 5-plane portal openings (`IplRouteSolver`), so geometry passing beside a
-    freestanding frame stays uncut on its own side while protruding weapons, limbs and wings appear
-    seamlessly beyond the exit.
-  - First-person views suppress the local player's own protruding third-person geometry right in front
-    of the virtual portal camera while preserving full routed visibility in third person, mirrors and
-    external portal views. Per-vertex Iris shader entity, block-entity and held-item material IDs and
-    entity draw groups are preserved across cuts (`IrisInterface`).
-- **Particles through portals** (`ParticleTeleportation`). Any particle, vanilla or modded, that
-  moves by `Particle.move` or by its velocity and crosses a teleportable portal from its front goes
-  on beyond the exit, with its velocity turned by the portal, into the other dimension for
-  cross-dimension portals. A wall behind a portal no longer stops it. Particles that follow a path
-  of their own (portal swirls, enchanting glyphs) are left alone. Only portals within 64 blocks of
-  the camera are checked, nothing at all when there are none.
-  - A particle reaching across an opening is drawn on both sides of it: its own level shows the part
-    on its side of the plane, the level beyond shows the part that passed, each quad cut exactly at
-    the plane (`ClippedQuadConsumer`). It crosses without popping or losing half of its quad, the
-    same in every view, and stays whole while it leaves the exit (also of a one-way portal). This
-    covers every particle drawing into the particle buffer, modded ones included (those without a
-    known quad size get a generous reach); particles with a renderer of their own
-    (`ParticleRenderType.CUSTOM`) are left alone.
-  - In a portal view, a particle is cut at the view's exit plane instead of being hidden until its
-    centre is half a block past it, so the part already out of an exit is always drawn and nothing
-    behind the exit pokes out of it.
+  and oversized block entities route across finite 5-plane portal openings (`IplRouteSolver`) from a single
+  per-frame recording, preserving Iris shader material IDs and suppressing first-person self-obstruction.
+- **Particles through portals** (`ParticleTeleportation`, `ClippedQuadConsumer`). Moving vanilla and modded
+  particles cross teleportable portals with rotated velocity, clip cleanly across both sides of an opening,
+  and render immediately upon exiting in portal views.
 
 ### Fixed
 
-- **Shaders: wrong biome, fog and light with the camera beyond a portal.** With the third-person or
-  first-person camera carried through a portal before the player, uniforms derived from the player
-  (biome, eye brightness, sky color) were read at the player's own place; they now follow the
-  camera's view, also in portal views inside it (`IrisViewSpace`, `CrossPortalViewRendering`).
-- **Shaders: view bobbing applied twice.** Iris moves the bobbing into the model-view and evaluates it
-  in every view, on top of the eye move and tilt the views already had: portal views drifted from the
-  view around them. The model-view now keeps the frame's tilt only (`ViewBobbing.toShaderModelView`).
-- **Shaders: portals seen through water or stained glass stopped rendering.** Portal visibility is
-  tested against the depth before translucents (`IrisPreTranslucentDepth`); the portal surface keeps
-  showing the world through them.
-- **Portal particles through portals.** The purple swirls of a nether portal no longer die at the
-  surface of the portal standing in it: at the end of its path a swirl heading into the opening (also
-  one Immersive Portals spawns right on the portal plane) is continued in the same tick by an ordinary
-  moving particle with the same look, positions and velocity (`FreeSwirlParticle`), so it goes through
-  like any other particle, is stopped by the blocks it hits there and, over 2-4 seconds, dissolves to
-  fully transparent before it disappears (`ParticleTeleportation.release`); its rise follows its own up. Swirls of a portal on a sub-level stay at the portal:
-  their path's point was left in the plot while Sable moved the particle into the world
-  (`IplPortalParticlePaths`).
-- **Contraptions after a quick pass through a portal.** A contraption block whose crossing went
-  unseen (beside the frame, or a part pulled or turning faster than a sweep step) kept its old
-  piece: in front of the aperture with the far piece it was drawn behind the exit and held the
-  session open; behind the opening with the near piece it kept the ship from flipping until the
-  ship came back to the portal. At the end of every sample such blocks take the piece they stand
-  in, a block behind the opening only once the block its contraption hangs on is through
-  (`IplContraptionMaterial.settleStrays`).
-- **Physics staff beam near portals.** Portal views report third person while they draw the player
-  from outside; the beam took that for the camera mode and started at the wrong tip. It reads the
-  player's own camera mode; the third-person tip is taken from the player's real view, also when
-  the held model is drawn by its portal recording (`IplStaffFocus`).
-- **Shaders: contraptions blinking after a ship moved to another dimension.** The ghost handed its
-  contraptions over once their copies had arrived; without Flywheel (shader packs) a copy goes
-  through its renderer's own tests and could still be skipped for a moment. The hand-over now also
-  waits (at most half a second) until the copy's renderer takes it in the same frame the ghost
-  draws it (`IplParentDimSync.copiesDrawable`).
-- **Flywheel block-entity parts disappearing on straddled ship projections** (`IplFlywheelFallback`).
-  Rotating bearing heads, shafts and other Flywheel-visualized block-entity parts on the projected
-  half of a straddled ship vanished once pulled more than ~2 blocks past the portal frame (cross-level
-  index wipe and owner-level spoofing during projection block-entity passes). Projections now collect
-  visualizable block entities directly from the plot per level.
-- **Bearings, pistons and pulleys snapping back on a new client block entity** (a ship moved to
-  another dimension, a chunk sent again). Create eases each update in from the client's angle,
-  which is 0 for a new block entity: the contraption jumped to its assembly angle and caught up
-  over the next ticks. The first update is now taken as is (`CreateBearingSyncMixin`, clockwork
-  and linear actuators too; windmill, propeller and borehead bearings included).
-
-- **Entities with extra spawn data in another dimension.** NeoForge applies that data (the
-  structure of a Create contraption, data of many modded entities) to the entity of the player's
-  level, but a packet from another dimension is handled with that dimension as the client level:
-  the data went to an entity with the same id here, or nowhere. A contraption arriving in another
-  dimension came without its structure and was discarded by Create on the client
-  (`MixinClientPayloadHandler`, synced attachments too).
-
-- **Windmills and other kinetic sources stopping after a ship moved to another dimension.** The
-  neighbour pass of the copy reset every Create kinetic block: a source (windmill, water wheel,
-  motor) never applied its speed again, and everything it drove paused or stood still. Copied
-  kinetic blocks now keep the speed, source and network they were saved with, like blocks loaded
-  from disk, so bearings keep turning through the move without a pause or a snap to a whole angle
-  (`IplCreateKinetics`).
-- **Ship contraptions lost at the end of a crossing.** Sable's box queries return the entities of
-  ship plots too, so a flip took a ship's contraptions and seats for riders of its hull and threw
-  them to a mapped plot position, and the contraption vanished. Entities living in a plot now stay
-  with their body (`IplShipFlip`). A ship moving
-  to another dimension also no longer drags the world entities around it along.
-- **Flywheel animations freezing around contraptions.** A contraption whose structure never reached
-  the client got a Flywheel visual that failed every frame and stopped the other visuals of the
-  frame (bearings, shafts); such contraptions are visualized only once their structure arrives
-  (`IplFlywheelFallback.refuses`).
-- **Create contraptions on ships vanishing.** A contraption whose ship arrived after it (a ship moved
-  into another dimension, a ship re-sent by the server), or whose ship was missing for one frame,
-  lost Sable's render pose for good and was drawn at plot coordinates, far away, until it was
-  reloaded. Poses are recreated as soon as the ship is there (`IplContraptionRenderPoses.ensure`).
-- **Third-person camera mods and portals** (`PortalCameraClip`). The cross-portal view placed the
-  camera on its own fixed 4-block ray behind the eyes, ignoring where the camera really was: shoulder
-  cameras did not cross around the middle of the portal, and zooming in or out when switching the
-  view stayed frozen at the portal. Now the block collision of any camera (vanilla's or a mod's)
-  passes portal openings, also several in a row (portals right behind or facing each other,
-  `PortalCameraPath`), and the view is rendered from wherever the camera itself ends up, beyond
-  all of them. Blocks behind a portal no longer stop a camera whose eyes touch the opening. The
-  camera is set up once, at the start of the frame: the side of a portal is decided on the camera
-  that is rendered, and camera mods (collision, smoothing, zoom) advance once per frame
-  (`FrameCameraInputs.setUpView`).
-- **View bobbing near portals.** Bobbing faded out within 2 blocks of a portal, and the view
-  jumped when the bobbing eye crossed an opening on another frame than the camera. The bobbing
-  stage (vanilla's and that of mods in `bobView` and `bobHurt`) is now evaluated once per frame
-  and its move of the eye is part of the camera, so it passes portals like the camera itself;
-  the projection keeps the sway and tilt (`ViewBobbing`). A first-person view through a portal
-  keeps the hand.
-- **World partly missing after a teleport within a dimension.** For a frame after passing a
-  same-dimension portal, part of the world was not drawn: the visible sections are now searched
-  again from the new position (`ClientTeleportationManager`).
-- **Screens over a view through a portal.** With the camera beyond a portal, an open screen hid
-  the world behind it in the fog colour of that dimension, and outlined buttons with it: the
-  view kept the previous frame's depth. It clears like the normal view now
-  (`RendererUsingStencil.replaceFrameBufferClearing`).
-- **Particles missing in portal views.** A portal view drew no particles at all once four portals
-  had been rendered in the frame, and dropped every particle less than half a block past the view's
-  exit: what came out of a portal stayed invisible right at the exit.
-- **Your own player seen through a portal and EMF / ETF.** While the first-person player is drawn
-  in a portal view or as its projection beyond a portal, the camera counts as third person
-  (`MixinOptions_SeenFromOutside`): animation packs for Entity Model Features (Fresh Animations and
-  others) and first-person body mods no longer hide parts of the model there.
-- **Camera mods in portal views** (`FrameCameraInputs`). Every portal view set its camera up again,
-  running every camera mod for a camera that is not the player's: shoulder cameras (Punchy and
-  others) collided it with the world beyond the portal and hid or faded your own player there and
-  in the rest of the frame. A portal view now takes the player's camera of the frame, so camera
-  mods run once per frame; the cross-portal camera probe is set up once per frame too.
-- **Contraptions vanishing at some angles and in portal views.** Sable culls an entity of a ship
-  by a small box around its position, for a contraption its anchor: sails in view disappeared
-  while the bearing was off screen. Contraptions are culled by everything they cover
-  (`IplContraptionRender.inView`).
-- **Entities of ships in portal views.** A portal view kept an entity by the side of its exit its
-  position was on; for an entity living in a ship's plot that was its plot position, far away, so
-  a contraption drawn by Create's renderer (near a portal, cut by one) was missing from views into
-  its ship's dimension. Such entities are tested where their ship draws them
-  (`SableBridge.clientDrawnPoint`).
-- **Shaders: smoothed uniforms per view** never applied: the Iris smoothing mixin failed at startup
-  (a multi-target mixin needs `remap = false` on its shadows).
-- **Ship collision cut by an oblique portal.** An entity against the blocks of a straddling ship
-  felt a generous box around each block split by a tilted portal plane, sometimes reaching past
-  the block; boxes are now cut per slice and never grow (`IplBoxCut`).
-- **Particles frozen in another dimension.** A level other than the player's ticked its particles
-  only while a portal into it was within 10 blocks of the player: particles there (spawned there or
-  gone through a farther portal) stood still and never died. They now always move and age
-  (`ClientWorldLoader`).
-- **Freeze with a sub-level resting at a portal.** A body near an opening (for example a tilted one
-  leaned against the frame and turned with the physics staff) opened a portal session before any of
-  it crossed, so the session could be built and torn down every tick, with its far-side image and
-  client sync. The original pre-armed visual lead-in is preserved; each physics sample now uses one
-  observed sweep instead of extra rotational micro-sweeps.
+- **Shaders: wrong biome, fog and light with the camera beyond a portal.** Player-derived shader uniforms
+  now follow the active camera view, including nested portal views (`IrisViewSpace`, `CrossPortalViewRendering`).
+- **Shaders: view bobbing applied twice.** Iris model-view matrices retain only the frame's tilt so portal
+  views no longer drift (`ViewBobbing.toShaderModelView`).
+- **Shaders: portals seen through water or stained glass stopped rendering.** Portal visibility tests against
+  pre-translucent depth (`IrisPreTranslucentDepth`).
+- **Shaders: smoothed uniforms per view.** Fixed startup remap on multi-target Iris smoothing mixin.
+- **Portal particles through portals.** Nether portal swirls reaching an opening continue through as free
+  dissolving particles (`FreeSwirlParticle`), and swirls on sub-levels stay anchored in world space (`IplPortalParticlePaths`).
+- **Physics staff beam near portals.** Beam origin uses the player's actual camera mode and real-view held tip (`IplStaffFocus`).
+- **Flywheel block-entity parts on straddled projections** (`IplFlywheelFallback`). Projected ship passes
+  collect visualizable block entities directly from the plot so shafts and bearings never vanish past the frame.
+- **Bearings, pistons and pulleys snapping on initial client sync.** Fresh client controllers adopt their
+  first synced angle or offset directly without lerping from zero (`CreateBearingSyncMixin`, `CreateClockworkSyncMixin`, `CreateActuatorSyncMixin`).
+- **Entities with extra spawn data in non-player dimensions.** Complex spawn payloads and synced attachments
+  apply to the packet's target client level rather than only the player's current level (`MixinClientPayloadHandler`).
+- **Kinetic sources stopping after cross-dimension ship moves.** Copied Create kinetic blocks retain their
+  saved speed, source, and network state across neighbour updates (`IplCreateKinetics`).
+- **Third-person camera mods and view bobbing near portals** (`PortalCameraClip`, `PortalCameraPath`,
+  `FrameCameraInputs`, `ViewBobbing`). Camera collision traverses chained openings, camera mods evaluate once
+  per frame without hiding the player in portal views, and view bobbing crosses openings smoothly.
+- **World, screens, and particles in portal views.** Re-queries visible sections after same-dimension teleports
+  (`ClientTeleportationManager`), clears depth behind open GUI screens (`RendererUsingStencil`), lifts the
+  4-portal particle cap in portal views, and ticks particles continuously in remote client dimensions (`ClientWorldLoader`).
+- **First-person player visibility in portal views with EMF / ETF** (`MixinOptions_SeenFromOutside`).
+- **Entities on ships in portal views** (`SableBridge.clientDrawnPoint`) tested at their rendered world position rather than plot coordinates.
+- **Oblique portal collision clipping** (`IplBoxCut`) cuts voxel boxes per slice without AABB inflation.
+- **Sub-level resting against a portal frame** no longer churns session open/close cycles every tick.
 
 ## [0.6.2]
 

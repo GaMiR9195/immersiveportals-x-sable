@@ -471,11 +471,6 @@ impl SablePhysicsHooks {
             neutralize_image(context, is_image);
             return;
         };
-        let body_wrt = colliders
-            .get(body.collider)
-            .and_then(|c| c.position_wrt_parent())
-            .copied()
-            .unwrap_or(Pose::IDENTITY);
         let to_plot = |world: Vec3| frame.inverse_transform_point(world).as_dvec3() + com;
         let first = handle == context.collider1;
         let voxel = self.manifold_voxel(context, handle);
@@ -508,10 +503,10 @@ impl SablePhysicsHooks {
             let local_centre = (block.as_dvec3() + DVec3::splat(0.5) - own_com).as_vec3();
             let centre = to_plot(pose.transform_point(local_centre));
             let plot = to_plot(world);
-            // The block centre in the body's plot when the labels were made.
-            let old = info.label_pose.map(|label_pose| {
-                body_wrt.inverse_transform_point(label_pose.transform_point(local_centre)).as_dvec3() + com
-            });
+            // Plot-space block centre at label publication time, invariant under parent COM shifts.
+            let old = info
+                .label_plot_pose
+                .map(|lp| crate::ActiveLevelColliderInfo::plot_block_centre(lp, own_com, block));
             let mut keep = pieces.classify_mounted(label, old, centre, plot, &in_parent) == own;
             if keep && (other_pose.is_some() || other.is_some()) {
                 let other_world = other_pose.map(|op| {

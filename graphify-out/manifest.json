@@ -984,9 +984,9 @@
     "semantic_hash": "546ece1e175c91457136cb577d1a5b86"
   },
   "natives/rapier/src/contraptions.rs": {
-    "mtime": 1797158898.045044,
-    "seen": 1797180214.2542405,
-    "ast_hash": "9c738cf42a86ea99f59bc1fafec4fb6e",
+    "mtime": 1797627129.5219183,
+    "seen": 1797682305.999814,
+    "ast_hash": "d537d7f64d200fdea0a376b7e85a4157",
     "semantic_hash": ""
   },
   "natives/rapier/src/dispatcher.rs": {
@@ -1008,15 +1008,15 @@
     "semantic_hash": "9f98b623a114b29b4f8423a9ea8af5a0"
   },
   "natives/rapier/src/hooks.rs": {
-    "mtime": 1797158897.9601064,
-    "seen": 1797180214.2542405,
-    "ast_hash": "4b7af89e1d66ef96e209711c68f0dd2e",
+    "mtime": 1797627129.5700874,
+    "seen": 1797682305.999814,
+    "ast_hash": "ba0fc286a4dc6c2ca3b654d38467f2a9",
     "semantic_hash": ""
   },
   "natives/rapier/src/ipl_ext.rs": {
-    "mtime": 1797158897.9886534,
-    "seen": 1797180214.2542405,
-    "ast_hash": "7ded100deb446a0500cceab8e751de9e",
+    "mtime": 1797680970.974448,
+    "seen": 1797682305.999814,
+    "ast_hash": "5c96862ab52d5ea3deea2682245ff350",
     "semantic_hash": ""
   },
   "natives/rapier/src/joint_transit.rs": {
@@ -1032,9 +1032,9 @@
     "semantic_hash": "1c78ff822e57c73bb5375252e7620ad4"
   },
   "natives/rapier/src/lib.rs": {
-    "mtime": 1797087254.9872713,
-    "seen": 1797180214.2542405,
-    "ast_hash": "0d4032b852012a1f16a0429c344efb59",
+    "mtime": 1797627129.4978786,
+    "seen": 1797682306.0008125,
+    "ast_hash": "bdec01135763ac079264ea5e688f5a8c",
     "semantic_hash": ""
   },
   "natives/rapier/src/rope.rs": {
@@ -1158,10 +1158,10 @@
     "semantic_hash": "ad8a92614008c95f8545ff9873f46153"
   },
   "src/main/java/ipl/sable/IplPerfDiagnostics.java": {
-    "mtime": 1796942408.4131505,
-    "seen": 1797005235.6338608,
-    "ast_hash": "bc9e2fc17109b276fab7e81624e61238",
-    "semantic_hash": "bc9e2fc17109b276fab7e81624e61238"
+    "mtime": 1797518983.6423728,
+    "seen": 1797625318.363506,
+    "ast_hash": "86a20f42f316c4955a4c3061db281fb6",
+    "semantic_hash": ""
   },
   "src/main/java/ipl/sable/IplTimeline.java": {
     "mtime": 1796942408.4009905,
@@ -1236,9 +1236,9 @@
     "semantic_hash": "320c4c2747019360ce24380cb1e89ed3"
   },
   "src/main/java/ipl/sable/client/IplParentDimSync.java": {
-    "mtime": 1797350094.2787857,
-    "seen": 1797350207.461304,
-    "ast_hash": "fea80b8f34b86b625d943e180989b693",
+    "mtime": 1797681888.0315259,
+    "seen": 1797682306.0008125,
+    "ast_hash": "d593c55de98a927151acc5f8b5b823b4",
     "semantic_hash": ""
   },
   "src/main/java/ipl/sable/client/IplPlotChunkRouting.java": {
@@ -1320,10 +1320,10 @@
     "semantic_hash": "4464aa57a5d3f08696c31d2e72053238"
   },
   "src/main/java/ipl/sable/client/IplStraddleSessionStore.java": {
-    "mtime": 1796942408.5931838,
-    "seen": 1797005235.6338608,
-    "ast_hash": "c9360b6ce62798c4cf1d00bce95f32a8",
-    "semantic_hash": "c9360b6ce62798c4cf1d00bce95f32a8"
+    "mtime": 1797518983.6423728,
+    "seen": 1797625318.363506,
+    "ast_hash": "4e2dac40e0335af1f383441a0647fab6",
+    "semantic_hash": ""
   },
   "src/main/java/ipl/sable/client/IplStraddleStaffPick.java": {
     "mtime": 1796942408.5689385,
@@ -1332,10 +1332,10 @@
     "semantic_hash": "0e9b01eb1eb1117b61801d15db7d4978"
   },
   "src/main/java/ipl/sable/compat/IplCreateContraptions.java": {
-    "mtime": 1796942408.8184168,
-    "seen": 1797005235.6338608,
-    "ast_hash": "93620202a3a6a3f0158c58e493a044ed",
-    "semantic_hash": "93620202a3a6a3f0158c58e493a044ed"
+    "mtime": 1797681998.546114,
+    "seen": 1797682306.0008125,
+    "ast_hash": "88e9f1db2db7a23da1c3f2c89d9a3b4f",
+    "semantic_hash": ""
   },
   "src/main/java/ipl/sable/compat/IplCreateKinetics.java": {
     "mtime": 1796942408.8071012,
@@ -1410,10 +1410,10 @@
     "semantic_hash": "9ce5047ddedd8aec094ddab5541d5fa6"
   },
   "src/main/java/ipl/sable/mixin/ControlledContraptionEntityAccessor.java": {
-    "mtime": 1796942409.1966197,
-    "seen": 1797005235.6338608,
-    "ast_hash": "3fa69841dedefc67df7f0f55bae8b40a",
-    "semantic_hash": "3fa69841dedefc67df7f0f55bae8b40a"
+    "mtime": 1797681285.012406,
+    "seen": 1797682306.0008125,
+    "ast_hash": "a8bd084182df0ac5e02980392d606f85",
+    "semantic_hash": ""
   },
   "src/main/java/ipl/sable/mixin/ControlledContraptionLoadMixin.java": {
     "mtime": 1796942408.983174,
@@ -1596,10 +1596,10 @@
     "semantic_hash": "3b3919f12424af267f31cc9cb29d7586"
   },
   "src/main/java/ipl/sable/mixin/ServerSubLevelContainerMixin.java": {
-    "mtime": 1796942409.21001,
-    "seen": 1797005235.6338608,
-    "ast_hash": "0918c5d402bc46b056aa7167f5879576",
-    "semantic_hash": "0918c5d402bc46b056aa7167f5879576"
+    "mtime": 1797518983.6439228,
+    "seen": 1797625318.363506,
+    "ast_hash": "88fe521dfb6f9e79579a2ace151235f9",
+    "semantic_hash": ""
   },
   "src/main/java/ipl/sable/mixin/SimAssemblyHelperMixin.java": {
     "mtime": 1796942408.9948428,
@@ -1746,10 +1746,10 @@
     "semantic_hash": "23927af5b26031f2174537185731bcdc"
   },
   "src/main/java/ipl/sable/mixin/client/ContraptionVisualLevelMixin.java": {
-    "mtime": 1796942410.0711668,
-    "seen": 1797005235.6338608,
-    "ast_hash": "12cff54075e799364c4676b1da1db8a1",
-    "semantic_hash": "12cff54075e799364c4676b1da1db8a1"
+    "mtime": 1797681817.985596,
+    "seen": 1797682306.0008125,
+    "ast_hash": "a10d634270ecdf7501edbff6b5716b85",
+    "semantic_hash": ""
   },
   "src/main/java/ipl/sable/mixin/client/CreateActuatorSyncMixin.java": {
     "mtime": 1796942409.9533007,
@@ -1818,10 +1818,10 @@
     "semantic_hash": "e0387765011a10fe06ff8e8a6b7c81d3"
   },
   "src/main/java/ipl/sable/mixin/client/FlywheelVisualizationManagerMixin.java": {
-    "mtime": 1796942409.9416869,
-    "seen": 1797005235.6338608,
-    "ast_hash": "2a4c1b057386b47ed6eacf07c87c4225",
-    "semantic_hash": "2a4c1b057386b47ed6eacf07c87c4225"
+    "mtime": 1797681818.030568,
+    "seen": 1797682306.0008125,
+    "ast_hash": "ab5f7a0af1b82fecfa409f70b9606ce8",
+    "semantic_hash": ""
   },
   "src/main/java/ipl/sable/mixin/client/GlStateManagerMixin.java": {
     "mtime": 1796942410.3077588,
@@ -2088,21 +2088,21 @@
     "semantic_hash": "b9fdacef0351b40aaf1e7502d2c2a954"
   },
   "src/main/java/ipl/sable/render/IplContraptionRender.java": {
-    "mtime": 1797350094.2752092,
-    "seen": 1797350207.4626346,
-    "ast_hash": "8a8334b5c7dd5ebb3093529c61766d17",
+    "mtime": 1797681865.919662,
+    "seen": 1797682306.0018299,
+    "ast_hash": "6f37689398a7749c4ac660a00df666a5",
     "semantic_hash": ""
   },
   "src/main/java/ipl/sable/render/IplContraptionRenderPoses.java": {
-    "mtime": 1796942410.553322,
-    "seen": 1797005235.6348917,
-    "ast_hash": "cc8f7df2b9506c835183cf346437fa13",
-    "semantic_hash": "cc8f7df2b9506c835183cf346437fa13"
+    "mtime": 1797681817.9462712,
+    "seen": 1797682306.0018299,
+    "ast_hash": "7e21f9629fc733151b437aa0f082ecb4",
+    "semantic_hash": ""
   },
   "src/main/java/ipl/sable/render/IplFlywheelFallback.java": {
-    "mtime": 1797350094.276749,
-    "seen": 1797350207.4626346,
-    "ast_hash": "1bcc75b57fd2d7f90d4320dbbb4be739",
+    "mtime": 1797681818.0690413,
+    "seen": 1797682306.0018299,
+    "ast_hash": "142275b25d8a09e792d42fb2bfd64178",
     "semantic_hash": ""
   },
   "src/main/java/ipl/sable/render/IplFlywheelPass.java": {
@@ -2310,9 +2310,9 @@
     "semantic_hash": "79c3eb6142f815840415cbf87d58bfcd"
   },
   "src/main/java/ipl/sable/transit/IplAtlasStraddleSession.java": {
-    "mtime": 1797517684.4594507,
-    "seen": 1797517818.0445182,
-    "ast_hash": "13cc7e11835236000398d50cc7f9e6b7",
+    "mtime": 1797518983.638804,
+    "seen": 1797625318.363506,
+    "ast_hash": "ecde1fd34d34d26b2189de6ed9099b39",
     "semantic_hash": ""
   },
   "src/main/java/ipl/sable/transit/IplBoxCut.java": {
@@ -2328,28 +2328,28 @@
     "semantic_hash": "9fc1467f5235caf6e4f1a46c56aaf7a0"
   },
   "src/main/java/ipl/sable/transit/IplContraptionKind.java": {
-    "mtime": 1796942411.0345645,
-    "seen": 1797005235.6348917,
-    "ast_hash": "f6afb34a523c83886c7cda2360f381d8",
-    "semantic_hash": "f6afb34a523c83886c7cda2360f381d8"
+    "mtime": 1797681760.1340508,
+    "seen": 1797682306.0018299,
+    "ast_hash": "255ab12ff0767af7f59d47e0d5745358",
+    "semantic_hash": ""
   },
   "src/main/java/ipl/sable/transit/IplContraptionMaterial.java": {
-    "mtime": 1797517684.4578915,
-    "seen": 1797517818.0445182,
-    "ast_hash": "5d4df1fe9776e2985befdca31e77d8eb",
+    "mtime": 1797681455.2519186,
+    "seen": 1797682306.0018299,
+    "ast_hash": "b5b6d37fb1fc36e638a9cb03a926984f",
     "semantic_hash": ""
   },
   "src/main/java/ipl/sable/transit/IplContraptionShape.java": {
-    "mtime": 1797337242.3418965,
-    "seen": 1797337305.5015132,
-    "ast_hash": "38d360dc1b41dfde30aedf47094a2d69",
+    "mtime": 1797681377.1536248,
+    "seen": 1797682306.0018299,
+    "ast_hash": "42a8939d05607f5f7488df1464f1b774",
     "semantic_hash": ""
   },
   "src/main/java/ipl/sable/transit/IplContraptions.java": {
-    "mtime": 1796942411.2251718,
-    "seen": 1797005235.6348917,
-    "ast_hash": "ef6bd978e5442ef55b0a251d8697b037",
-    "semantic_hash": "ef6bd978e5442ef55b0a251d8697b037"
+    "mtime": 1797681760.1710293,
+    "seen": 1797682306.0018299,
+    "ast_hash": "546414b85a791db41859da60dbff6a19",
+    "semantic_hash": ""
   },
   "src/main/java/ipl/sable/transit/IplEntityFrames.java": {
     "mtime": 1796942410.892573,
@@ -2376,27 +2376,27 @@
     "semantic_hash": "5a8981b3d82b5b717938da47d6b5e94e"
   },
   "src/main/java/ipl/sable/transit/IplMaterialSnapshot.java": {
-    "mtime": 1797515616.1461549,
-    "seen": 1797515869.3222995,
-    "ast_hash": "00f15c8eda077392863783f2698822fb",
+    "mtime": 1797681455.291392,
+    "seen": 1797682306.0018299,
+    "ast_hash": "9e1b14f0ce43f02f226ab667ccee6390",
     "semantic_hash": ""
   },
   "src/main/java/ipl/sable/transit/IplPieceMap.java": {
-    "mtime": 1797337116.2343934,
-    "seen": 1797337305.5015132,
-    "ast_hash": "9c3a6245486122bc3938efafe288c687",
+    "mtime": 1797682104.7578173,
+    "seen": 1797682306.0018299,
+    "ast_hash": "0ca02e2b5e4b79ef11ded7969e6c0257",
     "semantic_hash": ""
   },
   "src/main/java/ipl/sable/transit/IplPieceTracker.java": {
-    "mtime": 1797517942.849907,
-    "seen": 1797517988.607039,
-    "ast_hash": "e8c99ac4fa15832804ee3611c469a370",
+    "mtime": 1797681455.3604512,
+    "seen": 1797682306.0018299,
+    "ast_hash": "54c32036c9d81ed76ba1cd1fb1e5c987",
     "semantic_hash": ""
   },
   "src/main/java/ipl/sable/transit/IplPlotEntityTransit.java": {
-    "mtime": 1797350110.7567315,
-    "seen": 1797350207.4626346,
-    "ast_hash": "a423cc4ed02e0e280cce4fb1bc2c1fd2",
+    "mtime": 1797681528.9050689,
+    "seen": 1797682306.0018299,
+    "ast_hash": "87d7c5a23512fa93a79d34bb687cd675",
     "semantic_hash": ""
   },
   "src/main/java/ipl/sable/transit/IplProjectionEntities.java": {
@@ -2424,15 +2424,15 @@
     "semantic_hash": "20f19f666fbea950531a9362c3a62902"
   },
   "src/main/java/ipl/sable/transit/IplSessionLifecycle.java": {
-    "mtime": 1797515616.1451595,
-    "seen": 1797515869.3222995,
-    "ast_hash": "0be425ac1efa8006b4598a64efc2ed35",
+    "mtime": 1797681455.3265493,
+    "seen": 1797682306.0018299,
+    "ast_hash": "79a778481af30df7db9d6481bb1e34a6",
     "semantic_hash": ""
   },
   "src/main/java/ipl/sable/transit/IplShipFlip.java": {
-    "mtime": 1797350110.757932,
-    "seen": 1797350207.4626346,
-    "ast_hash": "29765608dae6574d14e1d576cf2380c1",
+    "mtime": 1797681528.9522917,
+    "seen": 1797682306.0018299,
+    "ast_hash": "193fecfd742ab60417a134006485caf7",
     "semantic_hash": ""
   },
   "src/main/java/ipl/sable/transit/IplShipNetherPortal.java": {
@@ -2466,16 +2466,16 @@
     "semantic_hash": "08f871bb2a15f8d2c3a73e637ae524d8"
   },
   "src/main/java/ipl/sable/transit/IplStraddleSessionSync.java": {
-    "mtime": 1796942410.9286318,
-    "seen": 1797005235.6348917,
-    "ast_hash": "67be6a0f6d17e048e3fa8da779497ad7",
-    "semantic_hash": "67be6a0f6d17e048e3fa8da779497ad7"
+    "mtime": 1797518983.641373,
+    "seen": 1797625318.363506,
+    "ast_hash": "6783aeb7a155a19616f5ba1d5238e6ce",
+    "semantic_hash": ""
   },
   "src/main/java/ipl/sable/transit/IplTransitController.java": {
-    "mtime": 1796942411.2489882,
-    "seen": 1797005235.6348917,
-    "ast_hash": "0ecfcb3ed040c9b7cd295ba44701700e",
-    "semantic_hash": "0ecfcb3ed040c9b7cd295ba44701700e"
+    "mtime": 1797518983.6403725,
+    "seen": 1797625318.363506,
+    "ast_hash": "bea78b1de578565fc7204971a8a5b2b6",
+    "semantic_hash": ""
   },
   "src/main/java/ipl/sable/transit/IplTransitOps.java": {
     "mtime": 1796942410.91657,
@@ -2634,16 +2634,16 @@
     "semantic_hash": "50ea997ce6acac0866ed2b261104bf11"
   },
   "src/main/java/qouteall/imm_ptl/core/chunk_loading/ImmPtlChunkTickets.java": {
-    "mtime": 1796942411.778686,
-    "seen": 1797005235.6348917,
-    "ast_hash": "bf937d90e1063ba78f3ce5b0a423a89a",
-    "semantic_hash": "bf937d90e1063ba78f3ce5b0a423a89a"
+    "mtime": 1797520114.3748157,
+    "seen": 1797625318.363506,
+    "ast_hash": "fabc9664d1adf010ed8c3222c71f9888",
+    "semantic_hash": ""
   },
   "src/main/java/qouteall/imm_ptl/core/chunk_loading/ImmPtlChunkTracking.java": {
-    "mtime": 1796942411.7908194,
-    "seen": 1797005235.6348917,
-    "ast_hash": "44131e77cefd18824491efedf7f2616f",
-    "semantic_hash": "44131e77cefd18824491efedf7f2616f"
+    "mtime": 1797520120.0518408,
+    "seen": 1797625318.363506,
+    "ast_hash": "e9f083c7646ca0b988d30eb3cc679543",
+    "semantic_hash": ""
   },
   "src/main/java/qouteall/imm_ptl/core/chunk_loading/ImmPtlClientChunkMap.java": {
     "mtime": 1796942411.696115,
@@ -5916,9 +5916,9 @@
     "semantic_hash": "d2e84f403312943296fbb4372b2c6c2f"
   },
   "src/main/resources/ipl_sable.mixins.json": {
-    "mtime": 1797350094.2833397,
-    "seen": 1797350207.4662747,
-    "ast_hash": "532a675532abc4956be2af1cec144a14",
+    "mtime": 1797681760.3321579,
+    "seen": 1797682306.0048068,
+    "ast_hash": "3549aff04845f1001141e2cb76c136b6",
     "semantic_hash": ""
   },
   "src/main/resources/q_misc_util.mixins.json": {
@@ -6036,9 +6036,9 @@
     "semantic_hash": "f4f1923618079ff52a23402a596333c0"
   },
   "tests/pieces/PieceMapTest.java": {
-    "mtime": 1797158064.1577742,
-    "seen": 1797180214.2562404,
-    "ast_hash": "dbf50272df44843c377ff92bf168408f",
+    "mtime": 1797682153.6893406,
+    "seen": 1797682306.0048068,
+    "ast_hash": "aff01b6b21bb572abc97c7720aca690b",
     "semantic_hash": ""
   },
   "tests/pieces/fixtures/dev/ryanhcode/sable/companion/math/Pose3dc.java": {
@@ -6054,21 +6054,21 @@
     "semantic_hash": "ccd3a638359cbe31276a65f75bd887da"
   },
   "tests/pieces/fixtures/net/minecraft/nbt/CompoundTag.java": {
-    "mtime": 1797158064.1641302,
-    "seen": 1797180214.2562404,
-    "ast_hash": "a9cd8e085129eb26504d0d3ac07fa33e",
+    "mtime": 1797682104.9454446,
+    "seen": 1797682306.0048068,
+    "ast_hash": "6bea9ed58752f92f62634e739004360c",
     "semantic_hash": ""
   },
   "tests/pieces/fixtures/net/minecraft/nbt/ListTag.java": {
-    "mtime": 1797158064.1687267,
-    "seen": 1797180214.2562404,
-    "ast_hash": "6b76d01ed99c56ef3b231a2117257d5e",
+    "mtime": 1797682104.899556,
+    "seen": 1797682306.0048068,
+    "ast_hash": "ffcda185e5c424a9bc0d36005237bf29",
     "semantic_hash": ""
   },
   "tests/pieces/fixtures/net/minecraft/nbt/Tag.java": {
-    "mtime": 1797158064.1737776,
-    "seen": 1797180214.2562404,
-    "ast_hash": "081ba3f1328f2807c07a333a6742d55d",
+    "mtime": 1797682104.816709,
+    "seen": 1797682306.0048068,
+    "ast_hash": "80de98e38d517eca58fec7fa62d70c2a",
     "semantic_hash": ""
   },
   "tests/pieces/fixtures/qouteall/imm_ptl/core/portal/Portal.java": {
@@ -6078,10 +6078,10 @@
     "semantic_hash": "4f309bfb1d91ec252c058b1f3a863a1a"
   },
   "tests/pieces/run.sh": {
-    "mtime": 1796942476.9080925,
-    "seen": 1797005235.6358886,
-    "ast_hash": "1ed79482608a2bbbd197fcbc2f358d91",
-    "semantic_hash": "1ed79482608a2bbbd197fcbc2f358d91"
+    "mtime": 1797682153.6383371,
+    "seen": 1797682306.0048068,
+    "ast_hash": "c84d8d1490f34f6c6c8136cc3c9ba6b0",
+    "semantic_hash": ""
   },
   "tests/render/RenderCacheTest.java": {
     "mtime": 1796942477.1239946,
@@ -6144,9 +6144,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797514439.9716952,
-    "seen": 1797515168.7158525,
-    "ast_hash": "204bf279e46270a76b41c877e2ef10aa",
+    "mtime": 1797682241.302955,
+    "seen": 1797682306.0048068,
+    "ast_hash": "8dd40c54ee94a309c1886e3ee9c4631c",
     "semantic_hash": ""
   },
   "README060NEW.md": {
@@ -6156,9 +6156,9 @@
     "semantic_hash": "e5759b0b98bc8eb23485073b30465872"
   },
   "changelog.md": {
-    "mtime": 1797517950.3360343,
-    "seen": 1797517988.609052,
-    "ast_hash": "39b8c25120e7951aea9cf894d90309c0",
+    "mtime": 1797682241.2512248,
+    "seen": 1797682306.0048068,
+    "ast_hash": "a03fcd586bb3a9f7347207b425828f23",
     "semantic_hash": ""
   },
   "docs/HOWEVERYTHINGWORKS.md": {
@@ -6417,6 +6417,72 @@
     "mtime": 1797515084.882467,
     "seen": 1797515168.7148561,
     "ast_hash": "d34febf49f9a40a39d3a63bfa4def251",
+    "semantic_hash": ""
+  },
+  "src/main/java/ipl/sable/IplLagProbe.java": {
+    "mtime": 1797519647.19496,
+    "seen": 1797625318.363506,
+    "ast_hash": "532f35ce94d9e6ac9a2ef0a345804252",
+    "semantic_hash": ""
+  },
+  "src/main/java/ipl/sable/mixin/AbstractContraptionEntityAccessor.java": {
+    "mtime": 1797681284.9844332,
+    "seen": 1797682306.0008125,
+    "ast_hash": "a44380788afe552f0b7bd3330dc3c39a",
+    "semantic_hash": ""
+  },
+  "src/main/java/ipl/sable/mixin/client/ContraptionEntityRendererMixin.java": {
+    "mtime": 1797681760.289497,
+    "seen": 1797682306.0008125,
+    "ast_hash": "dd2b2f8e29dfead31846715de0c4055c",
+    "semantic_hash": ""
+  },
+  "src/main/java/ipl/sable/render/IplContraptionPieceRenderer.java": {
+    "mtime": 1797681998.590856,
+    "seen": 1797682306.0018299,
+    "ast_hash": "b7eae4018b2b0f8bf460316a489b21e3",
+    "semantic_hash": ""
+  },
+  "tests/pieces/fixtures/ipl/sable/transit/IplApertureGrace.java": {
+    "mtime": 1797682105.1701484,
+    "seen": 1797682306.0048068,
+    "ast_hash": "f801739a921f2237e3b06db4b9f59747",
+    "semantic_hash": ""
+  },
+  "tests/pieces/fixtures/ipl/sable/transit/IplStraddlePoseMap.java": {
+    "mtime": 1797682105.2275167,
+    "seen": 1797682306.0048068,
+    "ast_hash": "5ace9d267b256f5b059f7cd2450b273b",
+    "semantic_hash": ""
+  },
+  "tests/pieces/fixtures/net/minecraft/core/BlockPos.java": {
+    "mtime": 1797682105.030109,
+    "seen": 1797682306.0048068,
+    "ast_hash": "186ce311554b8aa5b432f059dd2b2041",
+    "semantic_hash": ""
+  },
+  "tests/pieces/fixtures/net/minecraft/nbt/DoubleTag.java": {
+    "mtime": 1797682104.8601184,
+    "seen": 1797682306.0048068,
+    "ast_hash": "1b002248a63ea83145fca82e5f0e2e08",
+    "semantic_hash": ""
+  },
+  "tests/pieces/fixtures/net/minecraft/world/entity/Entity.java": {
+    "mtime": 1797682105.078677,
+    "seen": 1797682306.0048068,
+    "ast_hash": "cae5619eb1d4df8a37d3f46ac08e42c3",
+    "semantic_hash": ""
+  },
+  "tests/pieces/fixtures/net/minecraft/world/phys/Vec3.java": {
+    "mtime": 1797682104.9902403,
+    "seen": 1797682306.0048068,
+    "ast_hash": "f5c58927be50ed627a9001fb68c766f2",
+    "semantic_hash": ""
+  },
+  "tests/pieces/fixtures/org/jetbrains/annotations/Nullable.java": {
+    "mtime": 1797682105.1245258,
+    "seen": 1797682306.0048068,
+    "ast_hash": "853dc3131974673d6b6cc1da989db8b2",
     "semantic_hash": ""
   }
 }

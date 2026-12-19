@@ -35,11 +35,8 @@ macro_rules! extract_jint_array {
 fn get_kinematic_collider_info(
     sable: &mut SableSceneData,
     id: jint,
-) -> &mut ActiveLevelColliderInfo {
-    sable
-        .level_colliders
-        .get_mut(&(id as LevelColliderID))
-        .expect("No kinematic contraption with given ID!")
+) -> Option<&mut ActiveLevelColliderInfo> {
+    sable.level_colliders.get_mut(&(id as LevelColliderID))
 }
 
 #[unsafe(no_mangle)]
@@ -60,23 +57,20 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_cre
 
         let should_be_static = mount_id == -1;
         let mount_rigid_body = if should_be_static {
-            let new_body = sim_data
-                .rigid_body_set
-                .insert(RigidBodyBuilder::kinematic_position_based());
-            Some(new_body)
-        } else {
             Some(
-                *sable_data
-                    .rigid_bodies
-                    .get(&(mount_id as LevelColliderID))
-                    .unwrap(),
+                sim_data
+                    .rigid_body_set
+                    .insert(RigidBodyBuilder::kinematic_position_based()),
             )
+        } else {
+            sable_data
+                .rigid_bodies
+                .get(&(mount_id as LevelColliderID))
+                .copied()
         };
 
-        let mount_rigid_body: RigidBodyHandle = if let Some(body) = mount_rigid_body {
-            body
-        } else {
-            panic!("woops!")
+        let Some(mount_rigid_body): Option<RigidBodyHandle> = mount_rigid_body else {
+            return;
         };
 
         let level_collider = LevelCollider::new(Some(id as LevelColliderID), false, scene.chart);
@@ -148,38 +142,42 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_set
         let mut sim_data = scene.sim_data.write().unwrap_or_else(std::sync::PoisonError::into_inner);
         let mut sable_data = scene.sable_data.write().unwrap_or_else(std::sync::PoisonError::into_inner);
 
-        let info = get_kinematic_collider_info(&mut sable_data, id);
+        let parent_com = sable_data
+            .level_colliders
+            .get(&(id as LevelColliderID))
+            .and_then(|info| info.mount)
+            .and_then(|m| sable_data.level_colliders.get(&m))
+            .and_then(|body| body.center_of_mass);
+
+        let Some(info) = get_kinematic_collider_info(&mut sable_data, id) else {
+            return;
+        };
         let collider_handle = info.collider;
 
-        let collider = sim_data.collider_set.get_mut(collider_handle);
-
-        if collider.is_none() {
+        let Some(collider) = sim_data.collider_set.get_mut(collider_handle) else {
             return;
-        }
+        };
 
         let isometry = Pose3 {
             rotation: quat,
             translation,
         };
 
-        // if (info.static_mount.is_some()) {
-        //     let body = scene.rigid_body_set.get_mut(info.static_mount.unwrap()).unwrap();
-        //
-        //     if (info.fake_velocities.is_none()) {
-        //         body.set_position(isometry, true);
-        //     }
-        //
-        //     // body.set_next_kinematic_position(isometry);
-        //     scene.impulse_joint_set.remove_joints_attached_to_rigid_body(info.static_mount.unwrap());
-        // } else {
-        let collider = collider.unwrap();
-
         collider.set_position_wrt_parent(isometry);
-        // }
-        // IPL: images keep the contraption's place on the body.
         for image in &info.image_colliders {
             if let Some(image) = sim_data.collider_set.get_mut(*image) {
                 image.set_position_wrt_parent(isometry);
+            }
+        }
+
+        let rel_offset = DVec3::new(pose_arr[0], pose_arr[1], pose_arr[2]);
+        let norm_quat = quat.normalize();
+        info.rel_com_pose = Some((rel_offset, norm_quat));
+        if let Some(body_com) = parent_com {
+            let plot_pose = (body_com + rel_offset, norm_quat);
+            info.current_plot_pose = Some(plot_pose);
+            if info.label_plot_pose.is_none() {
+                info.label_plot_pose = Some(plot_pose);
             }
         }
 
@@ -237,7 +235,9 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_add
 
     with_handle(handle, |scene| {
         let mut sable_data = scene.sable_data.write().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let info = get_kinematic_collider_info(&mut sable_data, id);
+        let Some(info) = get_kinematic_collider_info(&mut sable_data, id) else {
+            return;
+        };
         if let Some(chunk_map) = &mut info.chunk_map {
             chunk_map.insert(crate::scene::pack_section_pos(x, y, z), chunk);
         }
@@ -259,8 +259,9 @@ pub extern "system" fn Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_rem
         let sim_data = &mut *sim_data;
         let mut sable_data = scene.sable_data.write().unwrap_or_else(std::sync::PoisonError::into_inner);
 
-        let info = sable_data.level_colliders.remove(&(id as LevelColliderID));
-        let info = info.unwrap();
+        let Some(info) = sable_data.level_colliders.remove(&(id as LevelColliderID)) else {
+            return;
+        };
 
         if let Some(body) = info.mount.and_then(|m| sable_data.level_colliders.get_mut(&m)) {
             body.mounted.retain(|c| *c != id as LevelColliderID);

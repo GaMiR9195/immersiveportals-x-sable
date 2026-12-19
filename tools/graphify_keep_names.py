@@ -31,7 +31,12 @@ def load(p, default):
 
 
 def save(p, data):
-    p.write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
+    raw = json.dumps(data, ensure_ascii=False).encode('utf-8')
+    tmp = p.with_suffix(p.suffix + '.tmp')
+    with open(tmp, 'wb') as f:
+        for off in range(0, len(raw), 16 << 20):
+            f.write(raw[off:off + (16 << 20)])
+    os.replace(tmp, p)
 
 
 def wait_for_rebuild(timeout=900):
@@ -63,7 +68,10 @@ def main():
     for n in g['nodes']:
         members[n['community']].add(n['id'])
 
-    # 1. Нормальные названия -> в архив.
+    # 1. Нормальные названия (включая вписанные вручную поверх pending) -> в архив.
+    hand_named = [k for k in list(pending) if k in labels and labels[k] != pending[k]]
+    for k in hand_named:
+        pending.pop(k, None)
     curated = {int(k): v for k, v in labels.items() if int(k) in members and k not in pending}
     for cid, name in curated.items():
         archive[name] = sorted(members[cid])
@@ -87,17 +95,24 @@ def main():
         restored[cid] = name
         used.add(name)
 
-    if restored:
-        for cid, name in restored.items():
-            labels[str(cid)] = name
-            pending.pop(str(cid), None)
-            archive[name] = sorted(members[cid])
+    for cid, name in restored.items():
+        labels[str(cid)] = name
+        pending.pop(str(cid), None)
+        curated[cid] = name
+        archive[name] = sorted(members[cid])
+
+    graph_dirty = False
+    for n in g['nodes']:
+        cid = n['community']
+        if cid in curated and n.get('community_name') != curated[cid]:
+            n['community_name'] = curated[cid]
+            graph_dirty = True
+
+    if restored or hand_named or graph_dirty:
         save(LABELS, labels)
         save(PENDING, pending)
-        for n in g['nodes']:
-            if n['community'] in restored:
-                n['community_name'] = restored[n['community']]
-        save(GRAPH, g)
+        if graph_dirty:
+            save(GRAPH, g)
         subprocess.run([str(GRAPHIFY), 'cluster-only', str(ROOT), '--no-label'], cwd=ROOT)
     save(ARCHIVE, archive)
 

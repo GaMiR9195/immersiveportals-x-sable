@@ -185,9 +185,23 @@ public final class IplPieceMap {
                 e.reference.shift(dsx * 16.0, dsz * 16.0));
         }
         setEdges(shifted);
-        contraptionFrames.replaceAll((id, frame) -> IplContraptionShape.shifted(frame, dsx * 16.0, dsz * 16.0));
+        contraptionFrames.replaceAll((id, frame) -> shiftFrame(frame, dsx * 16.0, dsz * 16.0));
         framesMoved = true;
         revision++;
+    }
+
+    /** Translates a contraption frame (origin and optional rotation pivot) in plot X/Z. */
+    @Nullable
+    public static double[] shiftFrame(@Nullable double[] frame, double dx, double dz) {
+        if (frame == null || (dx == 0.0 && dz == 0.0)) return frame;
+        double[] out = frame.clone();
+        out[0] += dx;
+        out[2] += dz;
+        if (out.length >= 15) {
+            out[12] += dx;
+            out[14] += dz;
+        }
+        return out;
     }
 
     /** Drops every label; contraption frames stay, the start of the next sweep. */
@@ -577,6 +591,10 @@ public final class IplPieceMap {
         return encode(null, Set.of());
     }
 
+    public CompoundTag encode(@Nullable long[] keys) {
+        return encode(keys, Set.of());
+    }
+
     /**
      * Full ({@code keys == null}) or partial label payload:
      * {@code {s:[{k:long, l:byte[4096] | absent}], c:[{u:uuid, p:long[], l:byte[]}], f:[{u:uuid, f:double[12]}]}}.
@@ -679,8 +697,8 @@ public final class IplPieceMap {
         for (int i = 0; i < frames.size(); i++) {
             CompoundTag t = frames.getCompound(i);
             ListTag values = t.getList("f", Tag.TAG_DOUBLE);
-            if (values.size() != 12) continue;
-            double[] frame = new double[12];
+            if (values.size() < 12) continue;
+            double[] frame = new double[values.size()];
             for (int k = 0; k < frame.length; k++) frame[k] = values.getDouble(k);
             contraptionFrames.put(t.getUUID("u"), frame);
         }

@@ -1,21 +1,50 @@
 package ipl.sable.transit;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
-import java.util.Random;
+import net.minecraft.world.entity.Entity;
 
-/** Headless regressions for the exact finite-aperture material rule. */
+import java.util.Random;
+import java.util.UUID;
+
+/** Headless regressions for finite-aperture voxel and rotational contraption tracking. */
 public final class PieceMapTest {
     private static int checks;
+
     private static void check(boolean ok, String what) {
         if (!ok) throw new AssertionError(what);
         checks++;
     }
+
     private static IplPieceMap.Aperture aperture(double x) {
         return new IplPieceMap.Aperture(x, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 1, 1);
     }
+
     private static IplPieceMap.Edge edge(int parent, int child, double before, double now) {
         return new IplPieceMap.Edge(parent, child, aperture(now), aperture(before));
     }
+
+    /** Builds a 19-double contraption rotational frame rotated around +Z at anchor (0,0,0), pivot (0.5,0.5,0.5). */
+    private static double[] zRotatedFrame(double cumulativeRadians) {
+        double c = Math.cos(cumulativeRadians), s = Math.sin(cumulativeRadians);
+        double exX = c, exY = s, exZ = 0.0;
+        double eyX = -s, eyY = c, eyZ = 0.0;
+        double ezX = 0.0, ezY = 0.0, ezZ = 1.0;
+        double px = 0.5, py = 0.5, pz = 0.5;
+        double ox = px - 0.5 * (exX + eyX + ezX);
+        double oy = py - 0.5 * (exY + eyY + ezY);
+        double oz = pz - 0.5 * (exZ + eyZ + ezZ);
+        return new double[]{
+            ox, oy, oz,
+            exX, exY, exZ,
+            eyX, eyY, eyZ,
+            ezX, ezY, ezZ,
+            px, py, pz,
+            0.0, 0.0, 1.0,
+            cumulativeRadians
+        };
+    }
+
     public static void main(String[] args) {
         IplPieceMap map = new IplPieceMap();
         IplPieceMap.Edge[] split = {edge(0, 1, 0.2, 0.2)};
@@ -47,7 +76,6 @@ public final class PieceMapTest {
             new IplPieceMap.Aperture(0.2, 0, 0, -1, 0, 0, 0, 1, 0, 1, 0, 0, 1, 1));
         check(map.classify(new IplPieceMap.Edge[]{opposite, split[0]}, 0.9, 0.5, 0.5) == 0,
             "U: opposite face cannot steal front arm");
-        // First edge is deliberately listed last; nested crossings must use time order.
         IplPieceMap.Edge first = edge(0, 1, 0, 4);
         IplPieceMap.Edge nested = edge(1, 2, -2, 2);
         check(IplPieceMap.voxelLabel(new IplPieceMap.Edge[]{nested, first}, 0, 0, 0, 0) == 2,
@@ -93,6 +121,89 @@ public final class PieceMapTest {
             0, 0, 0, 0) == 1, "coincident crossings cannot bounce material twice at one instant");
         check(IplPieceMap.zoneOfVoxel(new IplPieceMap.Edge[]{edge(0, 1, 0, 1000)}, 0, 0, 0, 0) < 0,
             "large observed motion transports whole blocks, not a predictive split slab");
-        System.out.println("PASS: " + checks + " piece-map assertions");
+
+        // --- Contraption rotational frame codec & plot translation ---
+        UUID cid = UUID.fromString("11111111-2222-3333-4444-555555555555");
+        BlockPos tipBlock = new BlockPos(10, 0, 0);
+        IplPieceMap cmap = new IplPieceMap();
+        cmap.addContraption(cid, new long[]{tipBlock.asLong()}, 2);
+        double[] frame0 = zRotatedFrame(Math.PI * 1.25);
+        cmap.setContraptionFrame(cid, frame0);
+        IplPieceMap ccopy = new IplPieceMap();
+        ccopy.decode(cmap.encodeFull());
+        check(ccopy.contraptionLabel(cid, tipBlock.asLong()) == 2, "contraption label codec roundtrip");
+        double[] decodedFrame = ccopy.contraptionFrame(cid);
+        check(decodedFrame != null && decodedFrame.length == IplContraptionShape.FRAME_LEN,
+            "19-double rotational contraption frame codec roundtrip");
+        check(Math.abs(decodedFrame[18] - Math.PI * 1.25) < 1e-12, "unwrapped cumulative radians preserved");
+        ccopy.translate(3, -2);
+        double[] translatedFrame = ccopy.contraptionFrame(cid);
+        check(Math.abs(translatedFrame[0] - (frame0[0] + 48.0)) < 1e-12
+            && Math.abs(translatedFrame[2] - (frame0[2] - 32.0)) < 1e-12
+            && Math.abs(translatedFrame[12] - (frame0[12] + 48.0)) < 1e-12
+            && Math.abs(translatedFrame[14] - (frame0[14] - 32.0)) < 1e-12,
+            "plot translation shifts both contraption origin and rotation pivot");
+
+        // --- Rotational arc sweep vs straight chord ---
+        Entity dummy = new Entity();
+        double[] fMinus45 = zRotatedFrame(-Math.PI / 4.0);
+        double[] fPlus45 = zRotatedFrame(Math.PI / 4.0);
+        IplContraptionShape shapePlus45 = IplContraptionShape.of(dummy, 0.5, 0.5, 0.5,
+            new BlockPos[]{tipBlock}, fPlus45, true);
+
+        // Portal on the true outer arc at angle 0: origin (10.5, 0.5, 0.5), entry side y < 0.5 (normal = -Y).
+        // Straight chord from -45 deg to +45 deg passes at x = 7.571 (misses halfW=1.0), arc hits x = 10.5!
+        IplPieceMap.Aperture outerArcPortal = new IplPieceMap.Aperture(
+            10.5, 0.5, 0.5,
+            0.0, -1.0, 0.0,
+            1.0, 0.0, 0.0, 1.0,
+            0.0, 0.0, 1.0, 1.0
+        );
+        IplPieceMap.Edge[] outerEdges = {new IplPieceMap.Edge(0, 1, outerArcPortal, outerArcPortal)};
+        IplContraptionShape.Split outerSplit = shapePlus45.split(outerEdges, null, fMinus45);
+        check(outerSplit.pieces()[0] == 1, "circular arc sweep catches outer-arc portal missed by straight chord");
+
+        // Portal on the inner chord at (7.571, 0.5, 0.5): straight chord would hit dead-centre, arc swings outside!
+        IplPieceMap.Aperture innerChordPortal = new IplPieceMap.Aperture(
+            0.5 + 10.0 * Math.cos(Math.PI / 4.0), 0.5, 0.5,
+            0.0, -1.0, 0.0,
+            1.0, 0.0, 0.0, 1.0,
+            0.0, 0.0, 1.0, 1.0
+        );
+        IplPieceMap.Edge[] innerEdges = {new IplPieceMap.Edge(0, 1, innerChordPortal, innerChordPortal)};
+        IplContraptionShape.Split innerSplit = shapePlus45.split(innerEdges, null, fMinus45);
+        check(innerSplit.pieces()[0] == 0, "circular arc sweep rejects inner-chord portal that straight chord would hit");
+
+        // Multi-quadrant fast rotation (+270 deg unwrapped from -45 deg to +225 deg):
+        // shortest-arc (-90 deg) would go backwards and miss outerArcPortal at 0 deg; unwrapped spin crosses it!
+        double[] fPlus225 = zRotatedFrame(-Math.PI / 4.0 + 1.5 * Math.PI);
+        IplContraptionShape shapePlus225 = IplContraptionShape.of(dummy, 0.5, 0.5, 0.5,
+            new BlockPos[]{tipBlock}, fPlus225, true);
+        IplContraptionShape.Split multiQuadSplit = shapePlus225.split(outerEdges, null, fMinus45);
+        check(multiQuadSplit.pieces()[0] == 1, "unwrapped multi-quadrant spin sweeps in true rotation direction");
+
+        // Active contraption blocks: one native in front, one split in aperture, one behind plane outside frame.
+        double[] identityFrame = zRotatedFrame(0.0);
+        IplPieceMap.Aperture doorway = new IplPieceMap.Aperture(
+            1.2, 0.5, 0.5,
+            1.0, 0.0, 0.0,
+            0.0, 1.0, 0.0, 1.0,
+            0.0, 0.0, 1.0, 1.0
+        );
+        IplContraptionShape multiBlock = IplContraptionShape.of(dummy, 0.5, 0.5, 0.5,
+            new BlockPos[]{
+                new BlockPos(3, 0, 0), // x=3.5: in front of doorway (native whole)
+                new BlockPos(1, 0, 0), // x=1.5: inside split slab of doorway (native, split across edge 0)
+                new BlockPos(0, 4, 0)  // x=0.5, y=4.5: behind plane x=1.2, but outside frame halfW=1.0 (stays native whole!)
+            }, identityFrame, false);
+        IplContraptionShape.Split doorwaySplit = multiBlock.split(
+            new IplPieceMap.Edge[]{new IplPieceMap.Edge(0, 1, doorway, doorway)}, null, identityFrame);
+        check(doorwaySplit.pieces()[0] == 0 && doorwaySplit.acrossEdge()[0] < 0, "front contraption block whole native");
+        check(doorwaySplit.pieces()[1] == 0 && doorwaySplit.acrossEdge()[1] == 0 && doorwaySplit.holds(1, 1),
+            "aperture contraption block split across edge");
+        check(doorwaySplit.pieces()[2] == 0 && doorwaySplit.acrossEdge()[2] < 0 && !doorwaySplit.holds(2, 1),
+            "contraption block around freestanding frame stays whole native");
+
+        System.out.println("PASS: " + checks + " piece-map and rotational-contraption assertions");
     }
 }
