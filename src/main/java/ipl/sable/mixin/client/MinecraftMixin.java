@@ -62,5 +62,19 @@ public abstract class MinecraftMixin {
     private void ipl$applyTransitHandoffs(CallbackInfo ci) {
         IplClientProjections.onClientTick();
         if (this.level != null) IplParentDimSync.applyPendingHandoffs();
+        IplParentDimSync.traceFrame("tick");
+    }
+
+    /** TEMPORARY motion trace (remove with IplMotionTrace). */
+    @Inject(
+        method = "runTick",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/GameRenderer;render(Lnet/minecraft/client/DeltaTracker;Z)V"
+        ),
+        require = 0
+    )
+    private void ipl$traceFrame(boolean renderLevel, CallbackInfo ci) {
+        IplParentDimSync.traceFrame("frame");
     }
 }

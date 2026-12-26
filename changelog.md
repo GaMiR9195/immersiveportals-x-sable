@@ -19,22 +19,29 @@ portals by their rendered geometry, particles travel through portals, and third-
     (`IplContraptionShape`, `IplCreateContraptions`). Crossings are swept along each block's true circular
     arc at the exact pose held by Rapier per substep (`IplContraptionMaterial`, `IplFusedStep`), keeping
     blocks that swing around a freestanding portal frame whole on their own side.
-  - **Physics superposition & entity collision**: contraption image colliders mirror every straddle session
-    in the shared Atlas world (`contraptions.rs`, `ipl_ext.rs`, `hooks.rs`) using parent-COM-invariant
-    plot poses and swept broad-phase bounds so contacts survive exclusively on each block's owning piece.
+  - **Physics superposition, aerodynamics & smooth atmosphere/gravity transfer**: contraption image colliders mirror every
+    straddle session in the shared Atlas world (`contraptions.rs`, `ipl_ext.rs`, `hooks.rs`) using
+    parent-COM-invariant plot poses and swept broad-phase bounds so contacts survive exclusively on each
+    block's owning piece. Air pressure, universal drag, and portal-rotated gravity tilt (`IplAtmosphereGradient`)
+    transition through a finite-aperture spatial field and a never-resetting C1 filter covering sails,
+    balloons, buoyancy, gyroscopic bearings, and rigid-body gravity across flips, portal chains, and reversals.
     Create entity collision (`IplContraptionCollision`, `IplBoxCut`) runs per piece in each destination level.
   - **Session settlement & inertia-preserving flip**: structural aperture-span and entry-side clearance checks
     (`IplMaterialSnapshot`, `IplSessionLifecycle`, `IplPieceTracker`) hold flips until every rotated block
     corner clears the portal. Cross-dimension flips (`IplPlotEntityTransit`, `IplShipFlip`) relocate plot
-    entity hierarchies in two phases — preserving UUIDs, controller attachments, passenger/sub-contraption
-    links, sub-tick rotation continuity, merged centre of mass, and linear/angular inertia.
-  - **Per-piece rendering & zero-gap visual handoff**: straddling contraptions render cached per-piece block
-    buffers, block entities, and actors (`IplContraptionPieceRenderer`, `IplContraptionRender`) while
-    preserving the pass-opening shader slit fix (`FrontClipping`). Flywheel hand-over reconciles before
-    `beginFrame`, seeds per-level sub-level poses on visual construction and handoffs
-    (`IplContraptionRenderPoses`), falls back to direct rendering whenever a live Flywheel visual is absent
-    (`IplFlywheelFallback`), and retains transit-ghost projections until successor copies are initialized
-    and drawable (`IplParentDimSync`).
+    entity hierarchies in two phases — preserving UUIDs, controller attachments, bearing/gantry/gyroscopic
+    runtime state (`IplCreateContraptions`, `IplCreateKinetics`, `IplAeroCompat`), passenger/sub-contraption
+    links, level-order-independent tick and rotation continuity, single-pass merged centre of mass, and
+    linear/angular inertia. Successors reach clients in the same tick even when the destination level has
+    already ticked (`TrackingSystemMixin`).
+  - **Per-piece rendering & zero-gap visual handoff**: straddling contraptions assemble per-piece
+    `SuperByteBuffer`s from pre-tessellated per-block `TemplateMesh` slices, block entities, and actors
+    (`IplContraptionPieceRenderer`, `IplContraptionRender`) without re-tessellating models as blades spin
+    across the opening, while preserving the pass-opening shader slit fix (`FrontClipping`). Flywheel
+    block-entity and contraption hand-overs reconcile on the render thread before `beginFrame` per client
+    level (`IplFlywheelFallback`), seed per-level sub-level poses (`IplContraptionRenderPoses`), fall back to
+    direct rendering whenever a live Flywheel visual is absent, and synchronize transit-ghost contraption and
+    controller rotation phases onto successor copies until drawable (`IplParentDimSync`, `KeptContraptionTickMixin`).
 - **Geometry-driven cross-portal model routing** (`IplEntityPortalModels`, `IplPortalModels`). Entities,
   long held items, custom models and animations (EMF, ETF, GeckoLib, PlayerAnimator, Display entities),
   and oversized block entities route across finite 5-plane portal openings (`IplRouteSolver`) from a single
@@ -57,8 +64,10 @@ portals by their rendered geometry, particles travel through portals, and third-
 - **Physics staff beam near portals.** Beam origin uses the player's actual camera mode and real-view held tip (`IplStaffFocus`).
 - **Flywheel block-entity parts on straddled projections** (`IplFlywheelFallback`). Projected ship passes
   collect visualizable block entities directly from the plot so shafts and bearings never vanish past the frame.
-- **Bearings, pistons and pulleys snapping on initial client sync.** Fresh client controllers adopt their
-  first synced angle or offset directly without lerping from zero (`CreateBearingSyncMixin`, `CreateClockworkSyncMixin`, `CreateActuatorSyncMixin`).
+- **Bearings, pistons, pulleys and oriented contraptions snapping on initial client sync.** Fresh client
+  controllers and contraptions adopt their first synced angle, orientation, or offset directly without
+  lerping from zero (`CreateBearingSyncMixin`, `CreateClockworkSyncMixin`, `CreateActuatorSyncMixin`,
+  `ControlledContraptionLoadMixin`, `OrientedContraptionLoadMixin`).
 - **Entities with extra spawn data in non-player dimensions.** Complex spawn payloads and synced attachments
   apply to the packet's target client level rather than only the player's current level (`MixinClientPayloadHandler`).
 - **Kinetic sources stopping after cross-dimension ship moves.** Copied Create kinetic blocks retain their

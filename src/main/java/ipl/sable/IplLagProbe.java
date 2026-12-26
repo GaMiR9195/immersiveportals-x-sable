@@ -48,6 +48,14 @@ public final class IplLagProbe {
         (client ? CLIENT : SERVER).count(name, amount);
     }
 
+    /** Reports the current tick or frame and the next {@code following} ones whatever their length. */
+    public static void forceReport(boolean client, int following) {
+        Window window = client ? CLIENT : SERVER;
+        synchronized (window) {
+            window.forced = Math.max(window.forced, following + 1);
+        }
+    }
+
     /** Once per server tick: reports the previous tick if it was a spike. */
     public static void serverTick(int tick) {
         SERVER.watch(Thread.currentThread());
@@ -103,6 +111,7 @@ public final class IplLagProbe {
         final Map<String, long[]> spans = new LinkedHashMap<>();
         final Map<String, long[]> counts = new LinkedHashMap<>();
         long start;
+        int forced;
 
         Window(String kind, long threshold) {
             this.kind = kind;
@@ -147,7 +156,8 @@ public final class IplLagProbe {
         synchronized void boundary(String label) {
             long now = System.nanoTime();
             long length = start == 0L ? 0L : now - start;
-            if (length >= threshold) report(label, length);
+            if (length >= threshold || (forced > 0 && length > 0L)) report(label, length);
+            if (forced > 0) forced--;
             spans.clear();
             counts.clear();
             stacks.clear();

@@ -1,15 +1,15 @@
-# Graph Report - ipsable-tests2  (2026-12-19)
+# Graph Report - ipsable-tests2  (2026-12-26)
 
 ## Corpus Check
 - cluster-only mode — file stats not available
 
 ## Summary
-- 13301 nodes · 48399 edges · 359 communities (195 shown, 164 thin omitted)
-- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 2960 edges (avg confidence: 0.82)
+- 13471 nodes · 48931 edges · 350 communities (194 shown, 156 thin omitted)
+- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 2995 edges (avg confidence: 0.82)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `bd9167fd`
+- Built from commit: `c050f876`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -17,278 +17,272 @@
 - Ядро геометрии и узкой фазы Rapier (ColliderSet, NarrowPhase)
 - MultibodyJointSet
 - ChunkedRenderDataMixin.java
-- Целочисленные коробки и поиск рамок Незер-портала (IntBox)
-- Entity
-- utils/mod.rs
+- contact_with_coulomb_friction.rs
+- com.llamalad7.mixinextras.injector.wrapoperation.Operation
+- IntegrationParameters
 - IplContraptionShape
-- GlobalPortalStorage
+- PortalAPI
 - net.minecraft.core.Direction
 - Шарниры, оси и моторы Rapier (GenericJoint)
-- net.minecraft.network.protocol.Packet
+- net.minecraft.server.level.ServerPlayer
 - Real
-- .createMirror
-- RendererDebug
-- Хуки взаимодействия игрока с блоками и освещения Flywheel
+- StraddleMapping
+- ClientPortalWandPortalDrag
+- net.minecraft.core.SectionPos
 - Твёрдые тела, плавучесть и CCD в Rapier (RigidBody)
 - Пайплайн пространственных запросов и контроллер персонажа Rapier
-- Автопривязка Незер-порталов на борту кораблей (IplShipNetherPortal)
-- StraddleMapping
-- .switchAndRenderTheWorld
-- MixinCreateWorldScreenMoreTab_CVB.java
-- ClientPortalWandPortalDrag
-- Plane
-- parallel_solver_constraints.rs
-- .getX
-- net.minecraft.server.level.ServerPlayer
-- Флип корабля и сетевая рассылка сессий (IplShipFlip, IplStraddleSessionSync)
-- IplRouteFrame
+- NBT-сериализация меток кусков и сессий
+- net.minecraft.client.renderer.MultiBufferSource
+- Override
+- net.minecraft.world.level.block.state.BlockState
+- ClientPortalWandPortalDrag.java
+- Nullable
+- ImplRemoteProcedureCall
+- BlockPos
+- net.minecraft.world.level.Level
+- .generateScaledViewEndPortal
+- Маршрутизация моделей блок-сущностей и перехват Flywheel
 - PortalCommand
 - dev.ryanhcode.sable.sublevel.SubLevel
-- net.minecraft.world.level.LevelAccessor
-- Маршрутизация моделей блок-сущностей и перехват Flywheel
-- Граф взаимодействий коллайдеров Rapier (InteractionGraph)
-- Разрезание и маршрутизация 3D-моделей через проёмы (IplRouteSolver)
-- PortalGenForm
-- IplPieceRender
-- BreakablePortalEntity
-- 2D-геометрия и срезы (Mesh2D)
-- org.jetbrains.annotations.Nullable
-- Отрисовка контрапций Create по кускам (IplContraptionPieceRenderer)
-- ClientLevel
-- org.joml.Vector3d
-- Загрузчик 3D-мешей для коллайдеров Rapier (rapier3d-meshloader)
 - PortalGenInfo
-- Штифтово-пазовый шарнир Rapier (PinSlotJoint)
-- IplStaffBeamRoutes
+- BreakablePortalEntity
+- Граф взаимодействий коллайдеров Rapier (InteractionGraph)
+- Pose
+- PortalAnimationDriver
+- dev.ryanhcode.sable.sublevel.ClientSubLevel
+- org.spongepowered.asm.mixin.Shadow
+- org.joml.Matrix4d
+- org.slf4j.Logger
+- Отрисовка контрапций Create по кускам (IplContraptionPieceRenderer)
+- scene.rs
+- org.spongepowered.asm.mixin.Shadow
+- IplGrabLink
+- Операции выборки и очистки арены Rapier
+- Aperture
+- Recording
 - CompoundTag
 - Повоксельная карта кусков и дерево проекций (IplPieceMap, IplProjectionTree)
-- PortalAnimation
-- CommandStickItem
+- PortalState
+- Модуль FlywheelStorageAccessor.java
 - StaffDragSessionMixin.java
-- IplGrabChain
-- scene.rs
-- PrismaticJoint
+- net.minecraft.server.MinecraftServer
+- IplContraptionCollision
+- Штифтово-пазовый шарнир Rapier (PinSlotJoint)
 - Portal
-- IplGrabLink
+- Vec3
 - CI-пайплайны сборки и публикации Rapier
-- IplRapierNatives
-- Коллайдеры уровней и инвариантные позы контрапций (ActiveLevelColliderInfo)
-- BlockPortalShape
-- Интеграция контрапций Create и развёртка углов (IplCreateContraptions)
-- ImplRemoteProcedureCall
+- Контроллер перехода, сцены Атласа и JNI-мост (IplTransitController)
+- ActiveLevelColliderInfo
+- DimensionStackCandidateCollectionEvent
+- Миксины Sable, Flywheel и Create
+- Рукопожатие конфигурации при входе на сервер
 - Коллайдер мира в Rust (LevelCollider)
-- Жёсткое соединение тел в Rapier (FixedJoint)
-- DimStackInfo
-- dev.ryanhcode.sable.sublevel.ServerSubLevel
+- TrackingSystemMixin.java
+- net.minecraft.server.level.ServerLevel
+- Трекер истории кусков и протяжка проёмов (IplPieceTracker)
 - Архитектурные спецификации Атласа, рефакторинга и гайд моддеров
-- Рейкасты и захват посохом сквозь проекции (IplProjectionRaycast)
-- IrisHistoryTargets.java
-- Жизненный цикл сессий и пути порталов (IplSessionLifecycle)
+- net.minecraft.world.level.ClipContext
+- org.spongepowered.asm.mixin.gen.Accessor
+- parallel_solver_constraints.rs
 - Корневой JNI-интерфейс нативной библиотеки Rapier (lib.rs)
 - DQuaternion
-- dev.ryanhcode.sable.companion.math.Pose3dc
+- Plane
 - ParticleTeleportation
-- dev.ryanhcode.sable.companion.math.BoundingBox3dc
-- net.minecraft.world.level.Level
-- IrisViewContexts
+- Жёсткое соединение тел в Rapier (FixedJoint)
+- ServerTeleportationManager
+- at
 - Нативное расширение кусков и апертур ABI 10 (ipl_ext.rs)
-- SectionCompilerMixin.java
-- Переезд корабля между измерениями и призрак (IplParentDimSync)
-- Модуль GeometryUtil
+- org.spongepowered.asm.mixin.injection.Redirect
+- InteractionGraph<N, E>
+- Type
 - Диспетчер пар столкновений кораблей и террайна (dispatcher.rs)
 - Серверный трекинг чанков через порталы и жезл порталов
 - Нативные кинематические коллайдеры контрапций (contraptions.rs)
-- MixinMinecraftServer_Misc.java
-- ClientTeleportationManager
-- Октодерево воксельного коллайдера Marten (SubLevelOctree)
-- ShadowCaster
+- org.joml.Matrix4d
+- .drawPiece
+- level.rs
+- net.minecraft.resources.ResourceLocation
 - Нативная симуляция верёвок Sable в Rapier (rope.rs)
 - Отладочный рендер физической сцены Rapier
 - IplStraddleSessionStore
-- Ортогональные повороты сетки блоков (AARotation, IntMatrix3)
-- Отрисовка сущностей на границе портала (CrossPortalEntityRenderer)
-- net.minecraft.client.renderer.MultiBufferSource
-- Пружинные соединения тел в Rapier (SpringJoint)
-- Разбиение треугольников 2D-геометрии порталов
-- Ориентация камеры внутри прохода портала (PortalPassView)
+- BlockPortalShape
+- net.minecraft.world.level.LevelAccessor
+- com.mojang.blaze3d.vertex.VertexConsumer
+- Настройка частоты солвера и воксельных коллайдеров (voxel_collider.rs)
+- org.joml.Matrix4f
+- org.joml.Quaternionf
 - Uniform
 - Инжектор плоскостей среза в GLSL-шейдеры и Veil (IplClipShaderInjector)
-- FixedJoint
-- Аксессоры часов интерполяции, луча посоха и масс
-- Helper
+- Быстрый обход блоков при поиске рамок порталов (FastBlockAccess)
+- CrossProductMatrix
+- net.minecraft.world.level.block.state.BlockState
 - Видимость порталов и аппаратные GL-запросы (PortalRenderInfo)
 - Декодирование пакетов позиции игрока на проекции
-- Настройка частоты солвера и воксельных коллайдеров (voxel_collider.rs)
+- net.minecraft.world.entity.EntityType
 - Документация архитектуры 0.6.0 и история релизов (README060NEW, changelog)
 - Скрипты проверки шейдеров и таблицы импорта Windows DLL
-- IrisPortalRenderer
-- Операции выборки и очистки арены Rapier
-- Модуль CloudContext
+- MixinIrisRenderingPipeline.java
+- imm_ptl/networking/Payloads.java
+- Пружинные соединения тел в Rapier (SpringJoint)
 - Задачи MyTask
 - Загрузчики и условия применения Mixin-плагинов
 - Проверка версии и несовместимых модов
-- net.minecraft.network.chat.Component
-- StaticFieldsSwappingManager
-- org.spongepowered.asm.mixin.Shadow
-- org.spongepowered.asm.mixin.injection.ModifyVariable
+- Форматирование NBT-информации о порталах в чат
+- Математика вращений и трения контактов Rapier
+- MixinMinecraftServer_Misc.java
+- IplRouteSolver
 - ImmPtlViewArea
 - Нативные джойнты Sable и обновление якорей всех карт (joints.rs)
-- PortalScreenCulling
-- IplClipPlanes
+- IrisViewContexts
+- IrisHistoryTargets.java
 - .registerPortalAnimationCommands
-- IETrackedEntity
+- IEChunkMap
 - net.minecraft.world.entity.EntityType
-- Менеджер дистанции загрузки чанков сервера (IEDistanceManager)
+- chunk_sync/IEDistanceManager.java
 - Index
-- org.spongepowered.asm.mixin.gen.Invoker
+- PortalState
 - Синхронизация клиентских миров и пакетов верёвок
 - Документация и журнал изменений движка Rapier
 - Двухфазный перенос сущностей и контрапций плота (IplPlotEntityTransit)
-- Формы зажигания порталов и блок-помощник (NetherPortalLikeForm)
-- .log
-- Форма и границы портала (PortalLike)
-- Математика вращений и трения контактов Rapier
+- IrisViewContexts
+- IPModMain.java
+- net.minecraft.world.entity.player.Player
+- utils/mod.rs
 - Клиентская карта загруженных чанков IP (ImmPtlClientChunkMap)
 - IPortalInitialScreen.java
-- MixinEntitySectionStorage.java
-- Модуль QuadTree
-- MyRenderHelper
+- org.spongepowered.asm.mixin.injection.ModifyVariable
+- Матрицы камеры и обёртки рендера (GameRenderer, Staff)
+- Модуль fp_flags (DisableFloatingPointExceptionsFlags)
 - CI-бенчмарки производительности Rapier
-- IplRouteSolver
+- Запись диапазонов квадов при сборке чанка (IplSectionRanges)
 - Управление буферами трафарета в RenderTarget
-- InteractionGraph<N, E>
+- com.mojang.blaze3d.vertex.VertexConsumer
 - dev.ryanhcode.sable.network.client.ClientSableInterpolationState
 - scene.rs
-- MyTaskList
+- LevelRendererProjectionMixin.java
 - IplPieces
-- com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod
-- Быстрый обход блоков при поиске рамок порталов (FastBlockAccess)
-- Контроллер интерфейса настройки Dimension Stack
-- Случайный выбор функций генератора мира хаоса
-- Итераторы арены объектов Rapier
-- BlockManipulationServer.java
-- com.mojang.serialization.MapCodec
-- RigidBodyActivation
-- PortalCameraPath
-- Рендер порталов через трафарет буфера (RendererUsingStencil)
-- Сцены физики и активные воксельные коллайдеры (scene.rs)
-- Мост вызовов при активном моде Iris (IrisInterface)
-- Мост вызовов при активном моде Sodium (SodiumInterface)
-- Группы карт измерений Атласа в нативах (ChartId, groups.rs)
-- Поколоночный поиск блоков в объёме (BlockTraverse)
-- Рендер вида сквозь портал во фреймбуфер (WorldRenderInfo)
-- Миксины загрузки чанков (ChunkMap)
+- MixinDistanceManager.java
+- net.minecraft.server.MinecraftServer
 - net.minecraft.client.gui.screens.Screen
+- Процедурный генератор формул хаотичного ландшафта
+- Итераторы арены объектов Rapier
+- net.minecraft.core.BlockPos
+- Интеграция с конвейером рендера Iris (IEIrisNewWorldRenderingPipeline)
+- .get
+- Рейкасты и захват посохом сквозь проекции (IplProjectionRaycast)
+- Модуль IrisPortalBackdrop
+- PortalUtils
+- .log
+- Мост вызовов при активном моде Sodium (SodiumInterface)
+- ActiveLevelColliderInfo
+- Поколоночный поиск блоков в объёме (BlockTraverse)
+- .init
+- org.spongepowered.asm.mixin.Mixin
+- Coarena<T>
 - final
-- graph.rs
+- IrisHistoryTargets
 - SIMD-изометрии и векторная математика Rapier
 - Быстрое хранение блочной формы портала (FastBlockPortalShape)
-- Модуль RendererDummy
-- SolverBodies
-- IplLinks
-- MergedMassTrackerAccessor.java
-- Предметы-инструменты IP и периферия (PortalWandItem)
+- CustomPortalGeneration
+- GL41
+- DimEntryWidget
+- org.joml.Vector3d
+- net.minecraft.world.level.BlockGetter
 - Область видимых секций рендера миров IP (ImmPtlViewArea)
-- imm_ptl/networking/Payloads.java
-- Экспериментальный рендерер порталов для Iris
-- Модуль IPOuterClientMisc
-- MixinClientLevel
+- VertexBufferMixin
+- Отрисовка каркасных линий и рамок жезла (WireRenderingHelper)
+- Модуль IplLevelRenderDispatcher
+- .getClientWorlds
 - Сброс накопленных импульсов джойнтов при флипе (joint_transit.rs)
-- .setPortalShapeByMesh
-- org.spongepowered.asm.mixin.Mixin
+- ClientPerformanceMonitor
+- EndPortalEntity
 - Топология рёбер маршрутизируемых 3D-моделей (IplRouteTopology)
-- .renderPortalArea
+- VisibleSectionDiscovery
 - Счётчики профилирования физического шага Rapier
 - Ленивые отображения списков и кортежи (Helper)
-- utils/mod.rs
-- PortalRenderer
+- SimdRealCopy
+- IndexMut2
 - Очередь подписок на внутренние события Rapier (PubSub)
-- PortalWandItem
+- Автопривязка Незер-порталов на борту кораблей (IplShipNetherPortal)
 - Генераторы чанков альтернативных измерений (DelegatedChunkGenerator)
-- net.minecraft.world.level.ClipContext
-- RopePacketsMixin.java
-- IplClientProjections
-- Фильтры исключения тел в запросах Rapier (QueryFilter)
-- Битовые маски групп столкновений Rapier (InteractionGroups)
-- .init
-- net.minecraft.world.entity.player.Player
-- Coarena<T>
-- Реестр контрапций на кораблях и коллизии (IplContraptions)
-- net.minecraft.client.renderer.texture.TextureAtlasSprite
-- MixinClientLevel_Sound.java
-- Модуль modified_objects (ModifiedObjects<Handle, Object>)
-- net.minecraft.core.SectionPos
-- .register
-- Генератор мира ошибок и хаоса (ErrorTerrainGenerator)
-- Расширение телепортации для особых сущностей (Эндер-дракон)
 - DimIdSyncPacket
+- VertexBufferMixin
+- IplClientProjections
+- Сущность портала, зеркала и флип корабля (Portal, IplShipFlip)
+- Битовые маски групп столкновений Rapier (InteractionGroups)
+- .register
+- PortalWandItem
+- ImplRemoteProcedureCall.java
+- net.minecraft.world.entity.Entity
+- net.minecraft.client.renderer.texture.TextureAtlasSprite
+- Коллизии сущностей на границе портала (PortalCollisionHandler)
+- FlywheelVisualizationManagerMixin.java
+- Модуль modified_objects (ModifiedObjects<Handle, Object>)
+- MixinIrisTransformPatcher.java
+- .copyPlotBlocks
+- ErrorTerrainGenerator.java
+- MixinSplashManager_CVB.java
+- IplRouteFrame
 - Вспомогательная вёрстка экранов GUI (GuiHelper)
-- Отображение поз проекций корабля (IplStraddlePoseMap)
-- net.minecraft.server.level.ChunkHolder
+- Модуль IPOuterClientMisc
+- Билеты загрузки чанков и отладочные команды IP (ImmPtlChunkTickets)
 - Список измерений в GUI-виджете (DimListWidget)
-- LevelRendererProjectionMixin.java
 - ImmPtlChunkTracking
-- Граф связанных кораблей и якорей к миру (IplLinks)
-- ClientPortalWandPortalDrag.java
-- RectInvariant
-- Модуль fp_flags (DisableFloatingPointExceptionsFlags)
-- Рукопожатие конфигурации при входе на сервер
+- Планировщик отложенных задач (MyTaskList)
+- SdpMatrix3<Real>
+- IplPlotChunkRouting
+- ClientTeleportationManager
 - Модуль release (with)
 - Модуль FUNDING.yml
 - Модуль NormalSkylandGenerator (net.minecraft.world.level.levelgen.)
 - dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer
-- ErrorTerrainGenerator.java
-- Миксины пайплайна Rapier3D и перехват констрейнтов
+- Источник биомов для альтернативных измерений (ChaosBiomeSource)
+- Модуль Helper (.mapReduce())
 - Модуль IplClipUniformPatcher
 - Генератор парящих островов (NormalSkylandGenerator)
-- .render
 - Модуль release.yml
-- Отрисовка каркасных линий и рамок жезла (WireRenderingHelper)
-- Миксин конвейера Rapier и связи (RapierPipelineMixin)
+- IrisPreTranslucentDepth
+- Модуль StableClientTimer (.update())
 - Модуль integration_parameters (SpringCoefficients<N>)
-- Стек измерений (DimStack)
-- Модуль IplClientCommand
+- Entity
+- .arrayListKeyValueForeach
+- BoxEdgeConsumer
 - Модуль draft_release
-- BlockPos
-- TrackingSystemMixin.java
-- MixinItemStackComponentizationFix.java
-- MixinServerLevel.java
-- Цепочка захвата посоха при флипе корабля (IplGrabChain)
-- Формы и триггеры генерации кастомных порталов (PortalGenForm)
+- graph.rs
+- ImmPtlChunkTickets
+- Отладочный режим отрисовки порталов (RendererDebug)
 - Модуль release (natives)
 - Модуль Timer
-- Модуль IplStaffPortalBeamStage.java
+- GeometryUtil
 - IplApertureGrace
 - IntraClusterRelation
-- AxisArgumentType
-- WorldRenderInfo
-- IndexMut2
+- qouteall.imm_ptl.core.miscellaneous.IPVanillaCopy
+- Модуль IplClientCommand
 - Модуль KeyedTaskList
 - Модуль ObjectBuffer
 - Модуль portal_wand (Immersive Portals Handheld Tool Ite)
 - Модуль solver_counters (SolverCounters)
 - Модуль release (steps)
-- net.minecraft.world.phys.AABB
+- Модуль QuadTree
 - Модуль collision_detection_counters (CollisionDetectionCounters)
 - IEServerConfigurationPacketListenerImpl.java
-- Plane
 - Модуль IPGlobal (EndPortalMode)
 - Модуль opencode (graphify)
-- IEServerPlayNetworkHandler
+- RectInvariant
 - Access
 - Модуль ccd_counters (CCDCounters)
 - Модуль stages_counters (StagesCounters)
 - FrontClipping
-- VertexBufferMixin
 - PortalRendering
-- net.minecraft.network.protocol.common.custom.CustomPacketPayload
+- MiscHelper
+- net.minecraft.client.multiplayer.ClientLevel
 - Модуль skyland (Immersive Portals Alternate Dimensi)
-- org.joml.Matrix4f
+- Portal
 - Модуль run-ci-checks.sh
 - IplStraddleSessionStore
 - Модуль Cargo (rapier3d)
 - IEChunkHolder.java
-- MixinIrisShadowRenderTargets.java
+- .next
 - IEClientPlayerInteractionManager.java
 - Модуль IPGlobal (RenderMode)
 - Mesh2D
@@ -298,11 +292,9 @@
 - Модуль build-cross.sh
 - Модуль counters/mod.rs
 - Модуль interaction_groups (Group)
-- Допуск удержания проёма при выходе из портала (IplApertureGrace)
-- NetherPortalMode
 - IplEntityPortalModels
 - Модуль ChangeAccumulator
-- Отладочный режим отрисовки порталов (RendererDebug)
+- EdgeReference<'a, E>
 - Модуль graph (EdgeReference<'_, E>)
 - IPVanillaCopy.java
 - gl/fixtures/org/jetbrains/annotations/Nullable.java
@@ -337,47 +329,47 @@
 - Модуль Cargo (rapier_testbed3d-f64)
 - Модуль Portal Helper Block Texture (portal_helper.png)
 - render/fixtures/org/jetbrains/annotations/Nullable.java
-- Модуль Helper (.mapReduce())
-- Vec3
-- org.spongepowered.asm.mixin.injection.Inject
-- IEEntity_LevelCallback.java
-- com.mojang.blaze3d.vertex.PoseStack
+- Модуль CloudContext
+- org.spongepowered.asm.mixin.Mixin
+- Модуль CrossPortalPresence.java
+- minecraft
+- NetherPortalMode
+- 2D-геометрия и срезы (Mesh2D)
+- FormulaGenerator
 - SignalArged
-- EdgeReference<'a, E>
-- Клиентская цепочка захвата посоха при флипе (IplGrabChainClient)
-- net.minecraft.world.phys.Vec3
+- net.minecraft.world.phys.AABB
 
 ## God Nodes (most connected - your core abstractions)
-1. `Vec3` - 923 edges
-2. `Portal` - 792 edges
-3. `Nullable` - 601 edges
-4. `Entity` - 502 edges
-5. `Real` - 461 edges
-6. `BlockPos` - 343 edges
+1. `Vec3` - 884 edges
+2. `Portal` - 748 edges
+3. `Nullable` - 559 edges
+4. `Real` - 461 edges
+5. `Entity` - 434 edges
+6. `BlockPos` - 325 edges
 7. `Helper` - 207 edges
-8. `CompoundTag` - 193 edges
+8. `CompoundTag` - 189 edges
 9. `RigidBodySet` - 180 edges
-10. `DQuaternion` - 164 edges
+10. `DQuaternion` - 159 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `CollisionInfo` --references--> `Vec3`  [EXTRACTED]
+  src/main/java/qouteall/imm_ptl/core/teleportation/TeleportationUtil.java → tests/pieces/fixtures/net/minecraft/world/phys/Vec3.java
+- `PortalPointOffset` --references--> `Vec3`  [EXTRACTED]
+  src/main/java/qouteall/imm_ptl/core/teleportation/TeleportationUtil.java → tests/pieces/fixtures/net/minecraft/world/phys/Vec3.java
 - `Attachment` --references--> `Vec3`  [EXTRACTED]
   src/main/java/ipl/sable/transit/IplEntityFrames.java → tests/pieces/fixtures/net/minecraft/world/phys/Vec3.java
 - `BodyPoint` --references--> `Vec3`  [EXTRACTED]
   src/main/java/ipl/sable/client/IplStaffBeamRoutes.java → tests/pieces/fixtures/net/minecraft/world/phys/Vec3.java
 - `CrossPortalCamera` --references--> `Entity`  [EXTRACTED]
   src/main/java/qouteall/imm_ptl/core/render/CrossPortalViewRendering.java → tests/pieces/fixtures/net/minecraft/world/entity/Entity.java
-- `CrossPortalCamera` --references--> `Vec3`  [EXTRACTED]
-  src/main/java/qouteall/imm_ptl/core/render/CrossPortalViewRendering.java → tests/pieces/fixtures/net/minecraft/world/phys/Vec3.java
-- `CrossPortalCamera` --references--> `Nullable`  [EXTRACTED]
-  src/main/java/qouteall/imm_ptl/core/render/CrossPortalViewRendering.java → tests/pieces/fixtures/org/jetbrains/annotations/Nullable.java
 
 ## Import Cycles
 - 1-file cycle: `natives/engine/rapier/src/pipeline/physics_pipeline.rs -> natives/engine/rapier/src/pipeline/physics_pipeline.rs`
 - 1-file cycle: `natives/engine/rapier/src/dynamics/joint/multibody_joint/multibody.rs -> natives/engine/rapier/src/dynamics/joint/multibody_joint/multibody.rs`
 - 1-file cycle: `natives/engine/rapier/src/geometry/collider_components.rs -> natives/engine/rapier/src/geometry/collider_components.rs`
 - 1-file cycle: `natives/engine/rapier/src/control/character_controller.rs -> natives/engine/rapier/src/control/character_controller.rs`
-- 1-file cycle: `natives/engine/rapier/src/utils/pos_ops.rs -> natives/engine/rapier/src/utils/pos_ops.rs`
 - 1-file cycle: `natives/engine/rapier/src/utils/rotation_ops.rs -> natives/engine/rapier/src/utils/rotation_ops.rs`
+- 1-file cycle: `natives/engine/rapier/src/utils/pos_ops.rs -> natives/engine/rapier/src/utils/pos_ops.rs`
 - 1-file cycle: `natives/engine/rapier/src/geometry/mesh_converter.rs -> natives/engine/rapier/src/geometry/mesh_converter.rs`
 - 1-file cycle: `natives/engine/rapier/src/utils/matrix_column.rs -> natives/engine/rapier/src/utils/matrix_column.rs`
 - 2-file cycle: `natives/engine/rapier/src/dynamics/joint/impulse_joint/impulse_joint_set.rs -> natives/engine/rapier/src/dynamics/rigid_body_set.rs -> natives/engine/rapier/src/dynamics/joint/impulse_joint/impulse_joint_set.rs`
@@ -407,355 +399,387 @@
 - **Rapier Unified 2D/3D Rust Codebase, SIMD Build & Verification Architecture** — natives_engine_rapier_readme_rapier_crates, natives_engine_rapier_architecture_shared_2d_3d_build, natives_engine_rapier_architecture_core_src, natives_engine_rapier_architecture_testbed_and_benchmarks, natives_engine_rapier_contributing_parallel_simd_features [INFERRED 0.95]
 - **Vanilla Dimension Preview Icons for Dimension Stack UI** — src_main_resources_assets_minecraft_textures_dimension_overworld_dimension_icon, src_main_resources_assets_minecraft_textures_dimension_the_nether_dimension_icon, src_main_resources_assets_minecraft_textures_dimension_the_end_dimension_icon [INFERRED 0.95]
 
-## Communities (359 total, 164 thin omitted)
+## Communities (350 total, 156 thin omitted)
 
 ### Community 0 - "Ядро геометрии и узкой фазы Rapier (ColliderSet, NarrowPhase)"
-Cohesion: 0.02
-Nodes (102): Arena, Coarena, HasModifiedFlag, ModifiedObjects, CCDSolver, pair_filtered_out_by_hooks(), PredictedImpacts, Impacts (+94 more)
+Cohesion: 0.01
+Nodes (116): Arena, Coarena, HasModifiedFlag, ModifiedObjects, CCDSolver, pair_filtered_out_by_hooks(), PredictedImpacts, Impacts (+108 more)
 
 ### Community 1 - "MultibodyJointSet"
 Cohesion: 0.02
-Nodes (40): concat_rb_mass_matrix(), Force, InverseKinematicsOption, Multibody, index_sequence_rearrange_columns(), index_sequence_rearrange_rows(), index_sequence_with_rearranged_rows_mut(), IndexSequence (+32 more)
+Nodes (38): concat_rb_mass_matrix(), Force, InverseKinematicsOption, Multibody, index_sequence_rearrange_columns(), index_sequence_rearrange_rows(), index_sequence_with_rearranged_rows_mut(), IndexSequence (+30 more)
 
 ### Community 2 - "ChunkedRenderDataMixin.java"
-Cohesion: 0.09
-Nodes (5): Rapier3DMixin, MixinSodiumShaderLoader, MixinEffectInstance, MixinProgram, ShaderCodeTransformation
+Cohesion: 0.14
+Nodes (4): MixinSodiumShaderLoader, MixinEffectInstance, MixinProgram, ShaderCodeTransformation
 
-### Community 4 - "Entity"
+### Community 3 - "contact_with_coulomb_friction.rs"
+Cohesion: 0.04
+Nodes (18): ContactConstraintNormalPart<N>, ContactConstraintTangentPart<N>, ContactConstraintTwistPart<N>, ContactWithCoulombFriction<SimdReal>, ContactWithTwistFriction<SimdReal>, aos!, aos_unchecked!, scatter! (+10 more)
+
+### Community 4 - "com.llamalad7.mixinextras.injector.wrapoperation.Operation"
 Cohesion: 0.02
-Nodes (27): FinalizeSubLevelPacketMixin, LevelRendererContraptionMixin, LevelRendererOcclusionMixin, LevelRendererOutlineMixin, SectionOcclusionGraphAccessor, StaffItemRendererMixin, StaffRenderPoseMixin, ContraptionColliderPiecesMixin (+19 more)
+Nodes (26): CanFallHelperMixin, FinalizeSubLevelPacketMixin, LevelRendererOcclusionMixin, LocalPlayerMixin, PocketScaleHandshakeMixin, SectionOcclusionGraphAccessor, StaffItemRendererMixin, StaffRenderPoseMixin (+18 more)
 
-### Community 5 - "utils/mod.rs"
-Cohesion: 0.03
-Nodes (56): IntegrationParameters, SpringCoefficients, joint_conversion_methods!, JointIndex, unit_joint_limit_constraint(), unit_joint_motor_constraint(), ConstraintsCounts, AnyJointConstraintMut (+48 more)
+### Community 5 - "IntegrationParameters"
+Cohesion: 0.02
+Nodes (107): FrictionModel, Coulomb, Simplified, IntegrationParameters, JointGraphEdge, JointIndex, unit_joint_limit_constraint(), unit_joint_motor_constraint() (+99 more)
 
 ### Community 6 - "IplContraptionShape"
-Cohesion: 0.06
-Nodes (13): ArmedPiece, Long2ByteMapView, IplContraptionRender, CreatePieceBridge, Flywheel, SplitContext, NativeEntry, IplContraptionShape (+5 more)
+Cohesion: 0.05
+Nodes (15): ArmedPiece, Long2ByteMapView, IplContraptionRender, CreatePieceBridge, Flywheel, FlywheelVisuals, SplitContext, Frame (+7 more)
+
+### Community 7 - "PortalAPI"
+Cohesion: 0.19
+Nodes (3): ExampleGuiPortalRendering, GuiPortalScreen, RemoteCallables
 
 ### Community 8 - "net.minecraft.core.Direction"
-Cohesion: 0.05
+Cohesion: 0.04
 Nodes (27): Invoker, OnGravityChangerPresent, AARotation, DOWN_ROT0, DOWN_ROT180, DOWN_ROT270, DOWN_ROT90, EAST_ROT0 (+19 more)
 
 ### Community 9 - "Шарниры, оси и моторы Rapier (GenericJoint)"
 Cohesion: 0.02
-Nodes (30): GenericJoint, GenericJointBuilder, JointAxesMask, JointAxis, AngX, AngY, AngZ, LinX (+22 more)
+Nodes (35): SpringCoefficients, GenericJoint, GenericJointBuilder, JointAxesMask, JointAxis, AngX, AngY, AngZ (+27 more)
+
+### Community 10 - "net.minecraft.server.level.ServerPlayer"
+Cohesion: 0.03
+Nodes (25): ServerCommonPacketListenerMixin, ServerGamePacketListenerMixin, BlockManipulationServer, Context, CrossPortalInteractionEvent, RemoteCallables, MixinCardinalCompComponentKey, IEServerPlayerEntity (+17 more)
 
 ### Community 11 - "Real"
-Cohesion: 0.01
-Nodes (62): PdController, PdErrors, PidController, CoefficientCombineRule, Average, ClampedSum, Max, Min (+54 more)
+Cohesion: 0.02
+Nodes (35): DynamicRayCastVehicleController, RayCastInfo, resolve_single_bilateral(), resolve_single_unilateral(), Wheel, WheelContactPoint, WheelContactPoint<'a>, WheelDesc (+27 more)
 
-### Community 14 - "Хуки взаимодействия игрока с блоками и освещения Flywheel"
+### Community 12 - "StraddleMapping"
+Cohesion: 0.10
+Nodes (3): IplRopeRouting, Anchor, StraddleMapping
+
+### Community 13 - "ClientPortalWandPortalDrag"
 Cohesion: 0.05
-Nodes (11): FlywheelVisualizationManagerMixin, LocalPlayerMixin, IplFlywheelPass, MixinEntityCullingBlockProvider, MixinIrisProgramUniforms, MixinSodiumWorldRenderer, MixinLevelRenderer_Optional, MixinClientPayloadHandler (+3 more)
+Nodes (19): PortalLocalXYNormalized, ClientPortalWandPortalCopy, PlacementRequirement, Status, Status_PlacingPortal, Status_SelectPortal, ClientPortalWandPortalDrag, DraggingContext (+11 more)
+
+### Community 14 - "net.minecraft.core.SectionPos"
+Cohesion: 0.09
+Nodes (4): EntitySync, IEEntityTrackerEntry, IETrackedEntity, MixinTrackedEntity
 
 ### Community 15 - "Твёрдые тела, плавучесть и CCD в Rapier (RigidBody)"
-Cohesion: 0.03
-Nodes (3): TOIEntry, RigidBody, RigidBodyBuilder
+Cohesion: 0.02
+Nodes (34): PdController, PdErrors, PidController, MultibodyWorkspace, AxesMask, BodyStatus, RigidBodyActivation, RigidBodyAdditionalMassProps (+26 more)
 
 ### Community 16 - "Пайплайн пространственных запросов и контроллер персонажа Rapier"
-Cohesion: 0.04
-Nodes (31): character_controller_climb_test(), character_controller_ground_detection(), CharacterAutostep, CharacterCollision, CharacterLength, Absolute, Relative, EffectiveCharacterMovement (+23 more)
-
-### Community 19 - ".switchAndRenderTheWorld"
 Cohesion: 0.05
-Nodes (7): EntityCullingCompat, MixinEntityCullingLevelRenderer, IEGameRenderer, IEMinecraftClient, PostClientTickEvent, MixinMinecraft, MixinSplashManager_CVB
+Nodes (23): character_controller_climb_test(), character_controller_ground_detection(), CharacterAutostep, CharacterCollision, CharacterLength, Absolute, Relative, EffectiveCharacterMovement (+15 more)
 
-### Community 21 - "ClientPortalWandPortalDrag"
-Cohesion: 0.06
-Nodes (16): PortalLocalXYNormalized, ClientPortalWandPortalCopy, PlacementRequirement, Status, Status_PlacingPortal, Status_SelectPortal, ClientPortalWandPortalDrag, DraggingContext (+8 more)
-
-### Community 22 - "Plane"
-Cohesion: 0.05
-Nodes (13): IplPieceClip, PortalRenderer, PortalRenderingPredicateEvent, PortalCorner, DraggingConstraint, LEFT_BOTTOM, LEFT_TOP, RIGHT_BOTTOM (+5 more)
-
-### Community 23 - "parallel_solver_constraints.rs"
-Cohesion: 0.06
-Nodes (19): ParallelInteractionGroups, concurrent_loop!, ParallelIslandSolver, ThreadContext, ConstraintDesc, GenericMultibodyInternal, GenericOneBodyNongrouped, GenericTwoBodyNongrouped (+11 more)
-
-### Community 25 - "net.minecraft.server.level.ServerPlayer"
-Cohesion: 0.02
-Nodes (22): IplPlotChunkRouting, ExampleGuiPortalRendering, RemoteCallables, CrossPortalPresence, EntitySync, ImmPtlChunkTickets, ChunkTicketInfo, ImmPtlChunkTracking (+14 more)
-
-### Community 26 - "Флип корабля и сетевая рассылка сессий (IplShipFlip, IplStraddleSessionSync)"
-Cohesion: 0.08
-Nodes (7): SubLevelAccessor, IplShipFlip, PendingHandoff, IplStraddleSessionSync, Advertised, FrameHop, IplTransitOps
-
-### Community 27 - "IplRouteFrame"
+### Community 18 - "net.minecraft.client.renderer.MultiBufferSource"
 Cohesion: 0.10
-Nodes (5): IplFrameKey, IplOpening, IplOpenings, IplRouteFrame, Boundary
+Nodes (4): Placement, Recording, IplRoutedModel, Seam
+
+### Community 20 - "net.minecraft.world.level.block.state.BlockState"
+Cohesion: 0.06
+Nodes (6): EntityBlockContactMixin, ClassicalForm, DiligentForm, PortalPlaceholderBlock, ErrorTerrainComposition, PortalHelperForm
+
+### Community 21 - "ClientPortalWandPortalDrag.java"
+Cohesion: 0.07
+Nodes (14): ClientPortalWandPortalCreation, ProtoPortal, Stage, Completed, PlacingFirstSideLeftBottom, PlacingFirstSideLeftTop, PlacingFirstSideRightBottom, PlacingSecondSideLeftBottom (+6 more)
+
+### Community 22 - "Nullable"
+Cohesion: 0.02
+Nodes (23): PortalAPI, PortalDebugCommands, GravityChangerInterface, DebugUtil, IPGlobal, PreGameRenderEvent, IPMcHelper, IPPerServerInfo (+15 more)
+
+### Community 23 - "ImplRemoteProcedureCall"
+Cohesion: 0.22
+Nodes (3): ImplRemoteProcedureCall, C2SRPCPayload, S2CRPCPayload
+
+### Community 24 - "BlockPos"
+Cohesion: 0.06
+Nodes (3): EntityOnPosMixin, IntBox, BlockPos
+
+### Community 25 - "net.minecraft.world.level.Level"
+Cohesion: 0.03
+Nodes (17): DimensionEvents, CLIENT_DIMENSION_DYNAMIC_REMOVE_EVENT, CLIENT_DIMENSION_UPDATE_EVENT, BodyPoint, ImmPtlChunkTracking, PlayerWatchRecord, PlayerChunkLoading, IEPlayerPositionLookS2CPacket (+9 more)
+
+### Community 27 - "Маршрутизация моделей блок-сущностей и перехват Flywheel"
+Cohesion: 0.06
+Nodes (11): IplFlywheelFallback, IplModelCandidates, IplPortalModel, IplPortalModelDiagnostics, IplPortalModels, Flywheel, Pass, Reach (+3 more)
 
 ### Community 28 - "PortalCommand"
-Cohesion: 0.05
-Nodes (6): IplShipPortalCommand, PortalCommand, PortalConsumerThrowsCommandSyntaxException, Builder, PortalManipulation, PortalState
+Cohesion: 0.10
+Nodes (5): IplShipPortalCommand, PortalCommand, PortalConsumerThrowsCommandSyntaxException, RemoteCallables, PortalManipulation
 
 ### Community 29 - "dev.ryanhcode.sable.sublevel.SubLevel"
+Cohesion: 0.05
+Nodes (15): EntityGetterProjectionMixin, Attachment, IplProjectionEntities, FrameMemo, IplProjectionRaycast, FrameHit, Plan, IplProjectionTree (+7 more)
+
+### Community 30 - "PortalGenInfo"
+Cohesion: 0.08
+Nodes (5): AbstractDiligentForm, NetherPortalLikeForm, PortalGenInfo, DiligentNetherPortalForm, IntrinsicNetherPortalForm
+
+### Community 31 - "BreakablePortalEntity"
 Cohesion: 0.06
-Nodes (12): ClientLevelMixin, EntityGetterProjectionMixin, PlayerMixin, ServerLevelMixin, IplEntityFrames, Attachment, IplProjectionEntities, IplProjectionRaycast (+4 more)
-
-### Community 30 - "net.minecraft.world.level.LevelAccessor"
-Cohesion: 0.12
-Nodes (3): WrappingZone, NetherPortalMatcher, MixinAbstractFireBlock_CVB
-
-### Community 31 - "Маршрутизация моделей блок-сущностей и перехват Flywheel"
-Cohesion: 0.04
-Nodes (12): IplCreateKinetics, IplFlywheelFallback, IplDirectModel, IplPortalModel, IplPortalModelDiagnostics, IplPortalModels, Flywheel, Pass (+4 more)
+Nodes (4): Backdrop, BreakablePortalEntity, OverlayInfo, GeneralBreakablePortal
 
 ### Community 32 - "Граф взаимодействий коллайдеров Rapier (InteractionGraph)"
-Cohesion: 0.10
-Nodes (16): Direction, Incoming, Outgoing, DIRECTIONS, Edge, Edge<E>, EdgeIndex, EdgeReference (+8 more)
+Cohesion: 0.14
+Nodes (6): Edge<E>, EdgeIndex, EdgeReference, EdgesWalkerMut<'_, E>, Graph<N, E>, NodeIndex
 
-### Community 33 - "Разрезание и маршрутизация 3D-моделей через проёмы (IplRouteSolver)"
-Cohesion: 0.08
-Nodes (5): IplRopeChartSync, IplModelCandidates, IplRouteCut, IplRouteRect, SodiumRenderingContext
-
-### Community 35 - "IplPieceRender"
-Cohesion: 0.08
-Nodes (7): RenderView, IplPieceRender, Draw, Frame, Plan, Poses, SableFrameClock
-
-### Community 36 - "BreakablePortalEntity"
-Cohesion: 0.08
-Nodes (4): BreakablePortalEntity, OverlayInfo, GeneralBreakablePortal, NetherPortalEntity
-
-### Community 38 - "org.jetbrains.annotations.Nullable"
+### Community 33 - "Pose"
 Cohesion: 0.03
-Nodes (11): IplScenes, IplClientProjections, IplProjectionLevelScope, IplStraddleRenderState, IplStraddlePoseMap, IrisInterface, IEWorld, EntityShaderNames (+3 more)
+Nodes (23): load_from_path(), load_from_raw_mesh(), LoadedShape, MeshLoaderError, Io, MeshConverter, FixedJoint, FixedJointBuilder (+15 more)
+
+### Community 34 - "PortalAnimationDriver"
+Cohesion: 0.09
+Nodes (11): AnimationContext, AnimationResult, AnimationView, PortalAnimationDriver, RotationAnimation, TimingFunction, circle, easeInOutCubic (+3 more)
+
+### Community 35 - "dev.ryanhcode.sable.sublevel.ClientSubLevel"
+Cohesion: 0.03
+Nodes (18): IplParentDimSync, Ghost, PendingHandoff, RemoteCallables, PortalMapping, IplProjectionLevelScope, IplStraddleRenderState, State (+10 more)
+
+### Community 36 - "org.spongepowered.asm.mixin.Shadow"
+Cohesion: 0.08
+Nodes (6): OptionsCameraTypeAccessor, MixinSodiumOcclusionCuller, MixinSodiumRenderSectionManager, MixinSodiumViewport, MixinSodiumWorldRenderer, MixinOptions_SeenFromOutside
+
+### Community 37 - "org.joml.Matrix4d"
+Cohesion: 0.11
+Nodes (5): IplOpening, IplOpenings, SableFrameClock, IplRouteFrame, IplRouteOpening
+
+### Community 38 - "org.slf4j.Logger"
+Cohesion: 0.03
+Nodes (10): IplScenes, IplTrackingSystemControl, SnapshotInterpolatorAccessor, LevelChunkSectionAccessor, IEWorld, CrossPortalRedstoneMediumBlockEntity, EntityShaderNames, IplStraddlePoseMap (+2 more)
 
 ### Community 39 - "Отрисовка контрапций Create по кускам (IplContraptionPieceRenderer)"
-Cohesion: 0.11
-Nodes (4): IplContraptionPieceRenderer, BucketBuffers, BuildScratch, PieceMeshCache
+Cohesion: 0.08
+Nodes (5): IplContraptionPieceRenderer, BlockSlice, BucketBuffers, PieceMeshCache, SliceBuilder
 
-### Community 40 - "ClientLevel"
-Cohesion: 0.15
-Nodes (7): CLIENT_WORLD_LOAD_EVENT, IEAbstractClientPlayer, IEClientPlayNetworkHandler, IEParticleManager, IEClientLevelData, MixinAbstractClientPlayer, ClientLevel
+### Community 40 - "scene.rs"
+Cohesion: 0.14
+Nodes (12): refresh(), tick(), tick_all(), ReportedCollision, ChartBuffers, MANIFOLD_INDEX_MASK, MANIFOLD_INFO_TTL, PhysicsScene (+4 more)
 
-### Community 41 - "org.joml.Vector3d"
-Cohesion: 0.07
-Nodes (8): IplParentDimSync, Ghost, PendingHandoff, RemoteCallables, PortalMapping, BodyPoint, State, FlywheelVisuals
+### Community 41 - "org.spongepowered.asm.mixin.Shadow"
+Cohesion: 0.03
+Nodes (15): PocketScaleStateMixin, PlayerMixin, StartTrackingPacketMixin, IEEntity, IEServerChunkCache, MixinMinecraft_B, MixinEntity, MixinPlayer_Collision (+7 more)
 
-### Community 42 - "Загрузчик 3D-мешей для коллайдеров Rapier (rapier3d-meshloader)"
-Cohesion: 0.13
-Nodes (16): load_from_path(), load_from_raw_mesh(), LoadedShape, MeshLoaderError, Io, MeshConverter, MeshConverter, Aabb (+8 more)
+### Community 42 - "IplGrabLink"
+Cohesion: 0.04
+Nodes (17): IplBeamRouteSolver, Iso, IplGrabChainClient, ChainState, RemoteCallables, IplStaffBeamRoutes, Kept, Route (+9 more)
 
-### Community 44 - "Штифтово-пазовый шарнир Rapier (PinSlotJoint)"
+### Community 43 - "Операции выборки и очистки арены Rapier"
 Cohesion: 0.10
-Nodes (3): GenericJoint, PinSlotJoint, PinSlotJointBuilder
+Nodes (10): &'a Arena<T>, &'a mut Arena<T>, DEFAULT_CAPACITY, Drain, Entry, Free, Occupied, IntoIter (+2 more)
 
-### Community 45 - "IplStaffBeamRoutes"
-Cohesion: 0.12
-Nodes (4): IplStaffBeamRoutes, Kept, Route, Segment
+### Community 44 - "Aperture"
+Cohesion: 0.07
+Nodes (8): IplApertureSweep, Aperture, Frame, Settlement, IplTransitPath, IplTransitSettlement, Bounds, Vote
+
+### Community 45 - "Recording"
+Cohesion: 0.11
+Nodes (7): IplDirectModel, IplModelAnchor, ModelBounds, IplModelCapture, IplModelRecorder, IplRouteMemory, Result
 
 ### Community 46 - "CompoundTag"
-Cohesion: 0.04
-Nodes (11): ReadPortalDataEvent, WritePortalDataEvent, RemoteCallables, OscillationAnimation, GeometryPortalShape, PortalShapeSerialization, Serializer, CompoundTag (+3 more)
+Cohesion: 0.08
+Nodes (3): AnchorSavedData, DefaultPortalAnimation, OscillationAnimation
 
 ### Community 47 - "Повоксельная карта кусков и дерево проекций (IplPieceMap, IplProjectionTree)"
-Cohesion: 0.04
-Nodes (12): IplApertureSweep, IplPieceMap, Aperture, Edge, FrameMemo, IplProjectionTree, Cache, Entry (+4 more)
+Cohesion: 0.07
+Nodes (3): IplPieceMap, Edge, PieceMapTest
 
-### Community 48 - "PortalAnimation"
+### Community 48 - "PortalState"
 Cohesion: 0.06
-Nodes (12): ClientPortalAnimationManagement, ClientPortalDefaultAnimationFinishEvent, RunningDefaultAnimation, DefaultPortalAnimation, PortalAnimation, TimingFunction, circle, easeInOutCubic (+4 more)
+Nodes (9): DeltaUnilateralPortalState, PortalAnimation, Builder, PortalCorner, DraggingConstraint, LEFT_BOTTOM, LEFT_TOP, RIGHT_BOTTOM (+1 more)
 
 ### Community 50 - "StaffDragSessionMixin.java"
-Cohesion: 0.14
-Nodes (4): IplFusedStep, Participant, IplPhysicsStepClock, PhysicsSystemAccessor
+Cohesion: 0.06
+Nodes (8): IplFusedStep, Participant, IplPhysicsStepClock, IplMotionTrace, Track, ChunkTicketManagerMixin, PhysicsSystemAccessor, StaffDragSessionMixin
 
-### Community 51 - "IplGrabChain"
-Cohesion: 0.12
-Nodes (4): IplGrabChain, Frame, PendingRotation, RemoteCallables
+### Community 51 - "net.minecraft.server.MinecraftServer"
+Cohesion: 0.04
+Nodes (18): BeforeRemovingDimensionEvent, ServerDimensionsLoadEvent, ServerCleanupEvent, IplTimeline, SubLevelAccessor, IplGrabChain, Frame, PendingRotation (+10 more)
 
-### Community 52 - "scene.rs"
-Cohesion: 0.11
-Nodes (15): OctreeChunkSection, refresh(), tick(), tick_all(), ReportedCollision, ChartBuffers, ChartData, MANIFOLD_INDEX_MASK (+7 more)
+### Community 52 - "IplContraptionCollision"
+Cohesion: 0.13
+Nodes (6): SubLevelPoseMixin, IplBoxCut, Sink, IplContraptionCollision, LocalHalfSpace, Pose3dc
 
-### Community 53 - "PrismaticJoint"
-Cohesion: 0.10
-Nodes (3): GenericJoint, PrismaticJoint, PrismaticJointBuilder
+### Community 53 - "Штифтово-пазовый шарнир Rapier (PinSlotJoint)"
+Cohesion: 0.09
+Nodes (3): GenericJoint, PinSlotJoint, PinSlotJointBuilder
 
 ### Community 54 - "Portal"
 Cohesion: 0.02
-Nodes (12): ClientPortalSpawnEvent, ClientPortalTickEvent, PortalDisposeEvent, PortalEvent, ServerPortalTickEvent, PortalCollisionEntry, IPEntityEventListenableEntity, EndPortalEntity (+4 more)
+Nodes (20): ClientPortalSpawnEvent, ClientPortalTickEvent, PortalDisposeEvent, PortalEvent, ReadPortalDataEvent, ServerPortalTickEvent, WritePortalDataEvent, SurrogateMiss (+12 more)
 
-### Community 55 - "IplGrabLink"
-Cohesion: 0.15
-Nodes (3): IplBeamRouteSolver, Iso, IplGrabLink
+### Community 55 - "Vec3"
+Cohesion: 0.03
+Nodes (8): IplPortalParticlePaths, Impl, StaffBeamMixin, IERayTraceContext, MixinClipContext, PortalLocalXY, TriangleConsumer, Vec3
 
 ### Community 56 - "CI-пайплайны сборки и публикации Rapier"
 Cohesion: 0.05
 Nodes (52): env, runs-on, steps, env, runs-on, steps, env, runs-on (+44 more)
 
-### Community 57 - "IplRapierNatives"
-Cohesion: 0.08
-Nodes (8): MinecraftServerMixin, IplRapierNatives, IplRopeRouting, Anchor, IplTransitController, Candidate, Crossing, Step
+### Community 57 - "Контроллер перехода, сцены Атласа и JNI-мост (IplTransitController)"
+Cohesion: 0.23
+Nodes (3): IplLinks, Group, Joint
 
-### Community 58 - "Коллайдеры уровней и инвариантные позы контрапций (ActiveLevelColliderInfo)"
-Cohesion: 0.06
-Nodes (17): BlockState, ChunkSection, benchmark_find_collision_pairs(), setup_dummy_sable_handle_a(), setup_dummy_sable_handle_b(), setup_sphere(), DEFAULT_COLLISION_PARALLEL_CUTOFF, find_collision_pairs() (+9 more)
+### Community 58 - "ActiveLevelColliderInfo"
+Cohesion: 0.16
+Nodes (8): benchmark_find_collision_pairs(), setup_dummy_sable_handle_a(), setup_dummy_sable_handle_b(), setup_sphere(), DEFAULT_COLLISION_PARALLEL_CUTOFF, compute_buoyancy(), do_drag(), do_float()
 
-### Community 59 - "BlockPortalShape"
-Cohesion: 0.06
-Nodes (7): AbstractDiligentForm, DiligentMatcher, TransformedShape, FlippingFloorSquareForm, NetherPortalLikeForm, ScalingSquareForm, BlockPortalShape
+### Community 59 - "DimensionStackCandidateCollectionEvent"
+Cohesion: 0.19
+Nodes (4): DimensionStackAPI, DimensionCollectionCallback, DimensionStackCandidateCollectionEvent, DimensionStackPreUpdateCallback
 
-### Community 60 - "Интеграция контрапций Create и развёртка углов (IplCreateContraptions)"
-Cohesion: 0.12
-Nodes (6): IplCreateContraptions, AngleSnapshot, AngleTracker, Blocks, TransferState, AbstractContraptionEntityAccessor
-
-### Community 61 - "ImplRemoteProcedureCall"
-Cohesion: 0.22
-Nodes (3): ImplRemoteProcedureCall, C2SRPCPayload, S2CRPCPayload
+### Community 61 - "Рукопожатие конфигурации при входе на сервер"
+Cohesion: 0.16
+Nodes (3): ImmPtlConfigurationTask, ModVersion, S2CConfigStartPacket
 
 ### Community 62 - "Коллайдер мира в Rust (LevelCollider)"
 Cohesion: 0.11
-Nodes (5): PointProjection, compute_local_aabb_from_bounds(), LevelCollider, update_collider_aabb(), WORLD_SIZE
+Nodes (3): compute_local_aabb_from_bounds(), LevelCollider, WORLD_SIZE
 
-### Community 63 - "Жёсткое соединение тел в Rapier (FixedJoint)"
-Cohesion: 0.15
-Nodes (12): LinkId, urdf_to_colliders(), urdf_to_joint(), urdf_to_pose(), urdf_to_rigid_body(), UrdfJoint, UrdfJointHandle, UrdfLink (+4 more)
+### Community 63 - "TrackingSystemMixin.java"
+Cohesion: 0.10
+Nodes (3): SubLevelContainerAccessor, SubLevelContainerMixin, TrackingSystemMixin
 
-### Community 64 - "DimStackInfo"
-Cohesion: 0.11
-Nodes (6): DimensionStackPreUpdateEvent, DimStackEntry, DimStackInfo, PortalInfo, DimStackManagement, RemoteCallables
+### Community 64 - "net.minecraft.server.level.ServerLevel"
+Cohesion: 0.08
+Nodes (5): BorderBarrierFiller, GlobalPortalStorage, WorldWrappingPortal, WrappingZone, IntrinsicPortalGeneration
 
-### Community 65 - "dev.ryanhcode.sable.sublevel.ServerSubLevel"
-Cohesion: 0.05
-Nodes (16): IplAtlasStraddleSession, Promotion, Session, IplContraptionMaterial, Crossing, IplPieceTracker, AperturePlan, Body (+8 more)
+### Community 65 - "Трекер истории кусков и протяжка проёмов (IplPieceTracker)"
+Cohesion: 0.04
+Nodes (21): IplRapierNatives, IplAtlasStraddleSession, Promotion, Session, IplContraptionMaterial, Crossing, IplPieceTracker, AperturePlan (+13 more)
 
 ### Community 66 - "Архитектурные спецификации Атласа, рефакторинга и гайд моддеров"
 Cohesion: 0.07
 Nodes (34): Atomic Rigid-Assembly Crossing & Cross-Portal Rope Routing (Атомарный переход жёстких связок кораблей и натяжение/разрыв верёвок через портал), Atlas Post-0.5.0 Hardening Changelog (Список доработок и стабилизации физики Atlas после слияния 0.5.0 / PR #15), Atlas vs. Dim-Agnostic v2 — Implementation Delta (Сводка реальных изменений при переходе с физики v2 на Atlas M1–M6), Ship-Anchored Moving Portals (Порталы, закреплённые на кораблях: IplShipPortalAnchor, /iplsable_portal и destLock), Vendored Rapier Frame-Mapped Solver Implementation (Реализация portal_prefix, сдвига/поворота манифолдов и преобразования скоростей в солвере), WorldCore Chart Views & Image Collider JNI (Представления карт поверх единого WorldCore и JNI-методы image-коллайдеров в sable_rapier), Atlas Portal Physics M0 Audit Results — Gap Matrix (Аудит M0 внутреннего устройства форка Rapier и нативного крейта), Atlas Unified Rapier World & Coordinate Charts (Единый мир Rapier с координатными картами измерений ChartId) (+26 more)
 
-### Community 67 - "Рейкасты и захват посохом сквозь проекции (IplProjectionRaycast)"
-Cohesion: 0.14
-Nodes (4): IplStraddleStaffPick, PortalTarget, ProjectionHit, VisibleHit
+### Community 67 - "net.minecraft.world.level.ClipContext"
+Cohesion: 0.06
+Nodes (10): ClipContextAccessor, IrisViewSpace, IEClipContext, Builder, IsometricParameters, CrossPortalViewRendering, CrossPortalCamera, PortalCameraClip (+2 more)
 
-### Community 68 - "IrisHistoryTargets.java"
-Cohesion: 0.07
-Nodes (9): IEIrisNewWorldRenderingPipeline, IrisHistoryTargets, Buffer, History, Texture, AccessorIrisCenterDepthSampler, AccessorIrisRenderTargets, AccessorIrisShaderStorageBufferHolder (+1 more)
+### Community 68 - "org.spongepowered.asm.mixin.gen.Accessor"
+Cohesion: 0.04
+Nodes (11): InterpolationClockAccessor, SectionRenderDispatcherAccessor, ClockworkBearingBlockEntityAccessor, ControlledContraptionEntityAccessor, LinearActuatorBlockEntityAccessor, MechanicalBearingBlockEntityAccessor, IEClientLevelData, IEPortalParticle (+3 more)
 
-### Community 69 - "Жизненный цикл сессий и пути порталов (IplSessionLifecycle)"
-Cohesion: 0.11
-Nodes (6): Frame, Settlement, IplTransitPath, IplTransitSettlement, Bounds, Vote
+### Community 69 - "parallel_solver_constraints.rs"
+Cohesion: 0.10
+Nodes (14): concurrent_loop!, ParallelIslandSolver, ThreadContext, ConstraintDesc, GenericMultibodyInternal, GenericOneBodyNongrouped, GenericTwoBodyNongrouped, OneBodyGrouped (+6 more)
 
 ### Community 70 - "Корневой JNI-интерфейс нативной библиотеки Rapier (lib.rs)"
-Cohesion: 0.15
-Nodes (30): get_physics_state(), get_rigid_body_mut(), insert_block_octree(), ipl_world_registry(), Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_addChunk(), Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_addLinearAngularVelocities(), Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_applyForce(), Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_applyForceAndTorque() (+22 more)
+Cohesion: 0.12
+Nodes (32): update_collider_aabb(), get_physics_state(), get_rigid_body_mut(), insert_block_octree(), ipl_world_registry(), Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_addChunk(), Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_addLinearAngularVelocities(), Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_applyForce() (+24 more)
 
 ### Community 71 - "DQuaternion"
-Cohesion: 0.04
-Nodes (7): IplClientShipPortalAnchor, ClientAnchor, RemoteCallables, IplShipPortalAnchor, Anchor, AnchorSavedData, DQuaternion
+Cohesion: 0.06
+Nodes (4): IplClientShipPortalAnchor, ClientAnchor, RemoteCallables, DQuaternion
 
-### Community 72 - "dev.ryanhcode.sable.companion.math.Pose3dc"
-Cohesion: 0.10
-Nodes (5): ClientSubLevelMixin, LevelPlotMixin, SubLevelContainerMixin, IplContraptionCollision, Pose3dc
+### Community 72 - "Plane"
+Cohesion: 0.11
+Nodes (6): FrustumCuller, BatchTestResult, all_false, all_true, both, Frustum4Planes
 
 ### Community 73 - "ParticleTeleportation"
 Cohesion: 0.10
-Nodes (4): MixinParticle, MixinParticleEngine, ParticleTeleportation, Opening
+Nodes (3): IEParticle, ParticleTeleportation, Opening
 
-### Community 74 - "dev.ryanhcode.sable.companion.math.BoundingBox3dc"
-Cohesion: 0.09
-Nodes (7): CompanionIntersectMixin, IplBoxCut, Sink, IplStraddleCollisionClip, ClippedIterator, State, LocalHalfSpace
+### Community 74 - "Жёсткое соединение тел в Rapier (FixedJoint)"
+Cohesion: 0.14
+Nodes (12): LinkId, urdf_to_colliders(), urdf_to_joint(), urdf_to_pose(), urdf_to_rigid_body(), UrdfJoint, UrdfJointHandle, UrdfLink (+4 more)
 
-### Community 75 - "net.minecraft.world.level.Level"
-Cohesion: 0.02
-Nodes (37): ClientExitEvent, DimensionEvents, BeforeRemovingDimensionEvent, CLIENT_DIMENSION_DYNAMIC_REMOVE_EVENT, CLIENT_DIMENSION_UPDATE_EVENT, ServerDimensionsLoadEvent, ServerCleanupEvent, ClientWorldLoaderMixin (+29 more)
+### Community 75 - "ServerTeleportationManager"
+Cohesion: 0.05
+Nodes (5): WorldInfoSender, IEServerPlayNetworkHandler, RequiemCompat, RequiemCompatClient, ServerTeleportationManager
 
-### Community 76 - "IrisViewContexts"
-Cohesion: 0.10
-Nodes (7): IrisViewContexts, Binding, Context, Slot, Temporal, MixinIrisCameraPositionTracker, MixinIrisSmoothing
+### Community 76 - "at"
+Cohesion: 0.03
+Nodes (27): AssemblyHelperMixin, ClientLevelMixin, FlywheelCompilationMixin, StopTrackingPacketMixin, VeilPacketContextMixin, LevelAcceleratorMixin, LevelMixin, ServerLevelMixin (+19 more)
 
 ### Community 77 - "Нативное расширение кусков и апертур ABI 10 (ipl_ext.rs)"
 Cohesion: 0.14
 Nodes (28): crossed_block_unpassed_back_corner_stays_parent_even_outside_lateral_aperture(), dispatcher_cull_keeps_every_voxel_classification_can_reach(), edge(), edge_does_not_cut_material_that_went_around_it(), exact(), invalidate_piece_contacts(), IPL_EDGE_STRIDE, IPL_NATIVE_ABI_LEVEL (+20 more)
 
-### Community 78 - "SectionCompilerMixin.java"
-Cohesion: 0.07
-Nodes (7): SectionCompilerMixin, SectionRenderDispatcherAccessor, SubLevelRendererMixin, IplLevelRenderDispatcher, Pipeline, IESectionRenderDispatcher, MixinSectionRenderDispatcher
+### Community 78 - "org.spongepowered.asm.mixin.injection.Redirect"
+Cohesion: 0.03
+Nodes (17): FlywheelLightStorageMixin, StaffClientHandlerMixin, CompanionProjectOutMixin, MixinIrisProgramUniforms, MixinLocalPlayer, MixinMultiPlayerGameMode, MixinBiomeAmbientSoundPlayer, MixinLevelRenderer_Optional (+9 more)
 
-### Community 79 - "Переезд корабля между измерениями и призрак (IplParentDimSync)"
-Cohesion: 0.14
-Nodes (4): RenderSectionAccessor, IplBlockEntityRenderScope, IplSubLevelBlockEntityPass, Flywheel
+### Community 80 - "Type"
+Cohesion: 0.13
+Nodes (6): GlobalPortalSyncPacket, PortalSyncPacket, TeleportPacket, Type, addDimensionList, mainDimensionList
 
 ### Community 81 - "Диспетчер пар столкновений кораблей и террайна (dispatcher.rs)"
-Cohesion: 0.11
-Nodes (6): get_block_pos(), INTERIOR_COLLISION_CHECK_DISTANCE, INTERIOR_COLLISION_SCALE_FACTOR, is_inside_voxel_collider(), is_interior_collision(), SableDispatcher
+Cohesion: 0.10
+Nodes (8): ContactManifoldData, get_block_pos(), INTERIOR_COLLISION_CHECK_DISTANCE, INTERIOR_COLLISION_SCALE_FACTOR, is_inside_voxel_collider(), is_interior_collision(), SableDispatcher, ChunkAccess
 
 ### Community 82 - "Серверный трекинг чанков через порталы и жезл порталов"
-Cohesion: 0.13
-Nodes (6): PortalWandInteraction, CopyingSession, DraggingInfo, DraggingSession, OneLockDraggingResult, RemoteCallables
+Cohesion: 0.12
+Nodes (5): PortalWandInteraction, CopyingSession, DraggingInfo, OneLockDraggingResult, RemoteCallables
 
 ### Community 83 - "Нативные кинематические коллайдеры контрапций (contraptions.rs)"
-Cohesion: 0.14
+Cohesion: 0.15
 Nodes (9): Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_createBox(), Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_removeBox(), get_kinematic_collider_info(), Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_addKinematicContraptionChunkSection(), Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_createKinematicContraption(), Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_removeKinematicContraption(), Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_setKinematicContraptionTransform(), extract_jdouble_array! (+1 more)
 
-### Community 84 - "MixinMinecraftServer_Misc.java"
-Cohesion: 0.09
-Nodes (4): MixinMinecraft_RedirectedPacket, IEMinecraftServer_Misc, IELevelStorageAccess_Misc, MixinMinecraftServer_Misc
+### Community 84 - "org.joml.Matrix4d"
+Cohesion: 0.11
+Nodes (4): Pass, Poses, IplRouteCut, IplRouteRect
 
-### Community 85 - "ClientTeleportationManager"
-Cohesion: 0.04
-Nodes (6): RequiemCompat, RequiemCompatClient, ScaleUtils, ClientTeleportationManager, RemoteCallables, ServerTeleportationManager
+### Community 86 - "level.rs"
+Cohesion: 0.07
+Nodes (20): ALL_VOXEL_PHYSICS_STATES, CHUNK_MASK, CHUNK_SHIFT, CHUNK_SIZE, NEEDS_HOOKS_USER_DATA, NO_HOOKS_USER_DATA, OCTREE_CHUNK_SHIFT, OCTREE_CHUNK_SIZE (+12 more)
 
-### Community 86 - "Октодерево воксельного коллайдера Marten (SubLevelOctree)"
-Cohesion: 0.10
-Nodes (16): ALL_VOXEL_PHYSICS_STATES, CHUNK_MASK, CHUNK_SHIFT, CHUNK_SIZE, NEEDS_HOOKS_USER_DATA, NO_HOOKS_USER_DATA, OCTREE_CHUNK_SHIFT, OCTREE_CHUNK_SIZE (+8 more)
-
-### Community 87 - "ShadowCaster"
-Cohesion: 0.09
-Nodes (4): IrisPortalBackdrop, PortalTexture, IrisPortalSurface, Backdrop
+### Community 87 - "net.minecraft.resources.ResourceLocation"
+Cohesion: 0.08
+Nodes (6): RemoteCallables, IPModMain, ResourceProvider, PeripheralModMain, PeripheralModEntryClient, SignalBiArged
 
 ### Community 88 - "Нативная симуляция верёвок Sable в Rapier (rope.rs)"
-Cohesion: 0.15
+Cohesion: 0.14
 Nodes (29): add_rope_joint(), attachment(), attachment_anchor(), create_rope_body(), group_rope_points(), group_rope_preflight_preserves_attachments_and_chart(), Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_addRopePointAtStart(), Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_createRope() (+21 more)
 
 ### Community 89 - "Отладочный рендер физической сцены Rapier"
-Cohesion: 0.07
-Nodes (22): ImpulseJoint, ImpulseJointHandle, joint_body1(), joint_body2(), Ball, Cone, Cuboid, Cylinder (+14 more)
+Cohesion: 0.10
+Nodes (18): Ball, Cone, Cuboid, Cylinder, DebugRenderBackend, DebugRenderObject, Collider, ColliderAabb (+10 more)
 
 ### Community 90 - "IplStraddleSessionStore"
-Cohesion: 0.07
-Nodes (11): IplSessionTimeline, IplStraddleSessionStore, DeferredFrame, GhostView, RemoteCallables, ResolvedSession, SessionPortal, SurrogateMiss (+3 more)
+Cohesion: 0.08
+Nodes (11): IplSessionTimeline, IplStraddleSessionStore, DeferredFrame, GhostView, RemoteCallables, RenderView, ResolvedSession, SessionPortal (+3 more)
 
-### Community 93 - "net.minecraft.client.renderer.MultiBufferSource"
-Cohesion: 0.09
-Nodes (6): Drawn, Placement, Recording, IplRoutedModel, Seam, Invoker
-
-### Community 94 - "Пружинные соединения тел в Rapier (SpringJoint)"
-Cohesion: 0.19
-Nodes (3): GenericJoint, SpringJoint, SpringJointBuilder
-
-### Community 96 - "Ориентация камеры внутри прохода портала (PortalPassView)"
-Cohesion: 0.13
-Nodes (4): PreGameRenderEvent, IECameraOrientation, PortalPassView, Frame
-
-### Community 97 - "Uniform"
-Cohesion: 0.13
-Nodes (6): Uniform, ShaderInstance, GL41, Write, IEShader, ProgramBindTest
-
-### Community 98 - "Инжектор плоскостей среза в GLSL-шейдеры и Veil (IplClipShaderInjector)"
-Cohesion: 0.09
-Nodes (7): IplClipShaderInjector, Stage, GEOMETRY, TESSELLATION_EVALUATION, VERTEX, IplVeilCompat, IplVeilShaderPreProcessor
-
-### Community 99 - "FixedJoint"
-Cohesion: 0.13
-Nodes (3): FixedJoint, FixedJointBuilder, GenericJoint
-
-### Community 100 - "Аксессоры часов интерполяции, луча посоха и масс"
+### Community 91 - "BlockPortalShape"
 Cohesion: 0.06
-Nodes (7): InterpolationClockAccessor, SnapshotInterpolatorAccessor, StaffBeamAccessor, ControlledContraptionEntityAccessor, IEParticle, IEPortalParticle, IERenderSystem
+Nodes (5): DiligentMatcher, TransformedShape, ScalingSquareForm, BlockPortalShape, IntMatrix3
 
-### Community 101 - "Helper"
-Cohesion: 0.02
-Nodes (23): Payloads, PortalAPI, SubCommandArgumentType, TimingFunctionArgumentType, GravityChangerInterface, DebugUtil, IEEntity, IPPerServerInfo (+15 more)
-
-### Community 102 - "Видимость порталов и аппаратные GL-запросы (PortalRenderInfo)"
-Cohesion: 0.09
-Nodes (4): PortalRenderInfo, Visibility, GlQueryObject, QueryManager
-
-### Community 104 - "Настройка частоты солвера и воксельных коллайдеров (voxel_collider.rs)"
+### Community 94 - "Настройка частоты солвера и воксельных коллайдеров (voxel_collider.rs)"
 Cohesion: 0.18
 Nodes (9): Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_configFrequencyAndDamping(), Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_configMinIslandSize(), Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_configSolverIterations(), JOINT_SPRING_DAMPING_RATIO, JOINT_SPRING_FREQUENCY, get_physics_state_mut(), Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_addVoxelColliderBox(), Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_clearVoxelColliderBoxes() (+1 more)
+
+### Community 95 - "org.joml.Matrix4f"
+Cohesion: 0.02
+Nodes (23): VeilPostProcessingMixin, IplClipPlanes, IplClipDiagnostics, IplProgramBindHook, ProgramState, IPPortingLibCompat, ExperimentalIrisPortalRenderer, IPIrisHelper (+15 more)
+
+### Community 96 - "org.joml.Quaternionf"
+Cohesion: 0.09
+Nodes (6): IplAeroCompat, PropellerState, GyroscopicPropellerBearingAccessor, IECameraOrientation, PortalPassView, Frame
+
+### Community 97 - "Uniform"
+Cohesion: 0.18
+Nodes (4): Uniform, ShaderInstance, IEShader, ProgramBindTest
+
+### Community 98 - "Инжектор плоскостей среза в GLSL-шейдеры и Veil (IplClipShaderInjector)"
+Cohesion: 0.10
+Nodes (6): IplClipShaderInjector, Stage, GEOMETRY, TESSELLATION_EVALUATION, VERTEX, IplVeilShaderPreProcessor
+
+### Community 99 - "Быстрый обход блоков при поиске рамок порталов (FastBlockAccess)"
+Cohesion: 0.17
+Nodes (3): FastBlockAccess, FrameSearching, FrameSearchingFunc
+
+### Community 100 - "CrossProductMatrix"
+Cohesion: 0.14
+Nodes (6): CrossProductMatrix, Real, SimdReal, Vector, Vector2<N>, Vector3<N>
+
+### Community 101 - "net.minecraft.world.level.block.state.BlockState"
+Cohesion: 0.06
+Nodes (11): MyDecodeException, ConvertConventionalPortalForm, FlippingFloorSquareForm, FlippingFloorSquareNewForm, HeterogeneousForm, OneWayForm, PortalGenForm, SimpleBlockPredicate (+3 more)
+
+### Community 102 - "Видимость порталов и аппаратные GL-запросы (PortalRenderInfo)"
+Cohesion: 0.10
+Nodes (4): PortalRenderInfo, Visibility, GlQueryObject, QueryManager
+
+### Community 104 - "net.minecraft.world.entity.EntityType"
+Cohesion: 0.17
+Nodes (5): BreakableMirror, GlobalTrackedPortal, Mirror, NetherPortalEntity, LoadingIndicatorRenderer
 
 ### Community 105 - "Документация архитектуры 0.6.0 и история релизов (README060NEW, changelog)"
 Cohesion: 0.11
@@ -765,17 +789,17 @@ Nodes (32): Работа камер от третьего лица и модов
 Cohesion: 0.08
 Nodes (9): expand(), getRandomColor(), analyze(), fix(), Pe, load(), main(), save() (+1 more)
 
-### Community 107 - "IrisPortalRenderer"
-Cohesion: 0.09
-Nodes (5): IrisForegroundMask, IrisPortalRenderer, LayerView, IrisPreTranslucentDepth, GL11
+### Community 108 - "imm_ptl/networking/Payloads.java"
+Cohesion: 0.18
+Nodes (3): Payloads, Payloads, MiscUtilModEntry
 
-### Community 108 - "Операции выборки и очистки арены Rapier"
-Cohesion: 0.10
-Nodes (10): &'a Arena<T>, &'a mut Arena<T>, DEFAULT_CAPACITY, Drain, Entry, Free, Occupied, IntoIter (+2 more)
+### Community 109 - "Пружинные соединения тел в Rapier (SpringJoint)"
+Cohesion: 0.19
+Nodes (3): GenericJoint, SpringJoint, SpringJointBuilder
 
 ### Community 110 - "Задачи MyTask"
-Cohesion: 0.10
-Nodes (8): MyTask, MyTask, MyTask, MyTask, MyTask, MyTask, MyTask, MyTask
+Cohesion: 0.06
+Nodes (12): MiscGlobals, MyTaskList, MyTask, MyTask, MyTask, MyTask, MyTask, MyTask (+4 more)
 
 ### Community 111 - "Загрузчики и условия применения Mixin-плагинов"
 Cohesion: 0.13
@@ -783,267 +807,235 @@ Nodes (3): IPCompatMixinPlugin, IPMixinPlugin, IPPeripheralMixinPlugin
 
 ### Community 112 - "Проверка версии и несовместимых модов"
 Cohesion: 0.16
-Nodes (3): IPModInfoChecking, ImmPtlInfo, ModIncompatInfo
-
-### Community 113 - "net.minecraft.network.chat.Component"
-Cohesion: 0.05
-Nodes (8): MyNbtTextFormatter, VerticalConnectingPortal, ConnectorType, ceil, floor, WorldWrappingPortal, CustomTextOverlay, Entry
-
-### Community 115 - "org.spongepowered.asm.mixin.Shadow"
-Cohesion: 0.05
-Nodes (7): KeptContraptionTickMixin, PocketScaleStateMixin, StartTrackingPacketMixin, MixinSodiumOcclusionCuller, MixinDistanceManager, MixinLevel, MixinItemEntity_P
-
-### Community 116 - "org.spongepowered.asm.mixin.injection.ModifyVariable"
-Cohesion: 0.08
-Nodes (7): ServerCommonPacketListenerMixin, StaffServerHandlerMixin, MixinRenderSystem_Fog, IEServerCommonPacketListenerImpl, MixinBlockGetter, ForceBundleCallback, ForceMainThreadRebuild
+Nodes (4): IPModInfoChecking, ImmPtlInfo, ModIncompatInfo, IPModEntryDedicatedServer
 
 ### Community 117 - "ImmPtlViewArea"
-Cohesion: 0.10
-Nodes (4): ImmPtlViewArea, Column, Preset, VisibleSectionDiscovery
+Cohesion: 0.15
+Nodes (3): ImmPtlViewArea, Column, Preset
 
 ### Community 118 - "Нативные джойнты Sable и обновление якорей всех карт (joints.rs)"
-Cohesion: 0.17
+Cohesion: 0.16
 Nodes (17): AXES, Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_addFixedConstraint(), Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_addFreeConstraint(), Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_addGenericConstraint(), Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_addRotaryConstraint(), Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_getConstraintImpulses(), Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_isConstraintValid(), Java_dev_ryanhcode_sable_physics_impl_rapier_Rapier3D_lockConstraintAxes() (+9 more)
 
-### Community 120 - "IplClipPlanes"
-Cohesion: 0.07
-Nodes (7): IplClipPlanes, Pass, IplClipDiagnostics, IplProgramBindHook, ProgramState, FrontClipping, GL20
+### Community 119 - "IrisViewContexts"
+Cohesion: 0.17
+Nodes (3): IrisViewContexts, Context, Slot
+
+### Community 120 - "IrisHistoryTargets.java"
+Cohesion: 0.24
+Nodes (3): IrisHistoryTargets, Buffer, History
 
 ### Community 121 - ".registerPortalAnimationCommands"
-Cohesion: 0.05
-Nodes (17): PortalAnimationCommand, AnimationBuilderContext, Access<NormalAnimation>, Access<NormalAnimation>, AnimationContext, AnimationResult, AnimationView, DeltaUnilateralPortalState (+9 more)
+Cohesion: 0.10
+Nodes (9): PortalAnimationCommand, AnimationBuilderContext, Access<NormalAnimation>, Access<NormalAnimation>, Builder, NormalAnimation, Builder, Phase (+1 more)
 
-### Community 124 - "Менеджер дистанции загрузки чанков сервера (IEDistanceManager)"
+### Community 122 - "IEChunkMap"
+Cohesion: 0.04
+Nodes (10): StaffClientHandlerAccessor, StaffMouseHandlerMixin, Rapier3DInvoker, Rapier3DMixin, RapierPipelineAccessor, IEChunkMap, IEChunkMap_Accessor, MixinChunkMap_C (+2 more)
+
+### Community 124 - "chunk_sync/IEDistanceManager.java"
 Cohesion: 0.13
 Nodes (3): IEDistanceManager, IEChunkTaskPriorityQueueSorter, IEDistanceManager
+
+### Community 126 - "PortalState"
+Cohesion: 0.08
+Nodes (9): ClientPortalAnimationManagement, RunningDefaultAnimation, PortalState, TeleportationUtil, CollisionInfo, PortalPointOffset, PortalPointVelocity, Teleportation (+1 more)
 
 ### Community 128 - "Документация и журнал изменений движка Rapier"
 Cohesion: 0.13
 Nodes (25): Rapier Core Physics Source Directory (src/), Rapier Repository Architecture Guide, Rapier Visual Testbed, Examples & Stress Benchmarks, Continuous Collision Detection (CCDSolver, Soft-CCD & Contact Skin), KinematicCharacterController, RaycastVehicle & PID Controllers, Backend-Agnostic DebugRenderPipeline, Rapier Engine Changelog (v0.2.0 – v0.31.0 & Unreleased), ImpulseJointSet, MultibodyJointSet & Inverse Kinematics (+17 more)
 
 ### Community 129 - "Двухфазный перенос сущностей и контрапций плота (IplPlotEntityTransit)"
-Cohesion: 0.25
-Nodes (3): IplPlotEntityTransit, EntityTree, PreparedTransit
+Cohesion: 0.19
+Nodes (4): NativeEntry, IplPlotEntityTransit, EntityTree, PreparedTransit
 
-### Community 131 - ".log"
-Cohesion: 0.09
-Nodes (6): TestRemoteCallable, IPModMain, IPModEntry, IPModEntryClient, IPModEntryDedicatedServer, IPFeatureControl
+### Community 130 - "IrisViewContexts"
+Cohesion: 0.19
+Nodes (3): Binding, Temporal, MixinIrisSmoothing
 
-### Community 136 - "MixinEntitySectionStorage.java"
+### Community 131 - "IPModMain.java"
 Cohesion: 0.07
-Nodes (7): EntityGetterBridgeMixin, IEEntityTrackingSection, IESectionedEntityCache, IELevelEntityGetterAdapter, MixinEntitySection, MixinEntitySectionStorage, SectionPos
+Nodes (6): IplVeilCompat, AxisArgumentType, SubCommandArgumentType, TimingFunctionArgumentType, IPModEntry, PeripheralModEntry
 
-### Community 138 - "MyRenderHelper"
-Cohesion: 0.11
-Nodes (4): GuiPortalRendering, MyRenderHelper, DrawFbInAreaShader, SignalBiArged
+### Community 133 - "utils/mod.rs"
+Cohesion: 0.02
+Nodes (39): BLOCK_SOLVER_ENABLED, SimdVector, CrossProduct, Real, T, Vector, Vector2<T>, Vector3<T> (+31 more)
+
+### Community 136 - "org.spongepowered.asm.mixin.injection.ModifyVariable"
+Cohesion: 0.18
+Nodes (3): StaffServerHandlerMixin, MixinRenderSystem_Fog, MixinBlockGetter
+
+### Community 137 - "Матрицы камеры и обёртки рендера (GameRenderer, Staff)"
+Cohesion: 0.07
+Nodes (7): IplForeignPerspective, Veil, MixinCamera, PehkuiInterfaceInitializerClient, FrameCameraInputs, ViewBobbing, ScaleUtilsClient
+
+### Community 138 - "Модуль fp_flags (DisableFloatingPointExceptionsFlags)"
+Cohesion: 0.15
+Nodes (5): parry::utils::SdpMatrix3<SimdReal>, DisableFloatingPointExceptionsFlags, feholdexcept(), fesetenv(), FlushToZeroDenormalsAreZeroFlags
 
 ### Community 139 - "CI-бенчмарки производительности Rapier"
 Cohesion: 0.08
 Nodes (25): BENCHBOT_AMQP_HOST, BENCHBOT_AMQP_PASS, BENCHBOT_AMQP_USER, BENCHBOT_AMQP_VHOST, BENCHBOT_HEAD_REF, BENCHBOT_OTHER_BACKENDS, BENCHBOT_SHA, BENCHBOT_TARGET_COMMIT (+17 more)
 
-### Community 140 - "IplRouteSolver"
-Cohesion: 0.11
-Nodes (8): IplModelAnchor, ModelBounds, IplModelCapture, IplModelRecorder, IplRouteMemory, IplRouteOpening, IplRouteSolver, Result
+### Community 140 - "Запись диапазонов квадов при сборке чанка (IplSectionRanges)"
+Cohesion: 0.16
+Nodes (4): BufferBuilderAccessor, IplSectionRanges, Layer, Recorder
 
 ### Community 141 - "Управление буферами трафарета в RenderTarget"
-Cohesion: 0.08
-Nodes (5): IPCGlobal, MixinMainTarget, MixinRenderTarget, GLResourceCache, GL30
-
-### Community 142 - "InteractionGraph<N, E>"
-Cohesion: 0.16
-Nodes (4): Graph, ColliderGraphIndex, InteractionGraph<N, E>, InteractionsWithMut
+Cohesion: 0.13
+Nodes (3): IEFrameBuffer, MixinMainTarget, MixinRenderTarget
 
 ### Community 143 - "dev.ryanhcode.sable.network.client.ClientSableInterpolationState"
-Cohesion: 0.16
-Nodes (9): IplSharedClock, Info, LATE, RESTART, RESUME, RUNNING, STOPPED, LevelInfo (+1 more)
+Cohesion: 0.13
+Nodes (11): IplSharedClock, Info, LATE, RESTART, RESUME, RUNNING, STOPPED, LevelInfo (+3 more)
 
 ### Community 144 - "scene.rs"
-Cohesion: 0.11
-Nodes (14): ContactModificationContext, deep_ground_manifold_is_removed_only_from_source_not_image(), ipl_clip_disabled(), IPL_CLIP_DISABLED, IPL_CLIP_FIRST_DROP, neutralize_contact(), neutralize_image(), neutralized_contact_keeps_lane_but_loses_all_cached_impulses() (+6 more)
+Cohesion: 0.10
+Nodes (15): SolverContact, ContactModificationContext, deep_ground_manifold_is_removed_only_from_source_not_image(), ipl_clip_disabled(), IPL_CLIP_DISABLED, IPL_CLIP_FIRST_DROP, neutralize_contact(), neutralize_image() (+7 more)
 
-### Community 145 - "MyTaskList"
-Cohesion: 0.11
-Nodes (4): MiscGlobals, MyTaskList, MyTask, MyTask
-
-### Community 147 - "com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod"
+### Community 145 - "LevelRendererProjectionMixin.java"
 Cohesion: 0.06
-Nodes (10): BlockEntityRenderDispatcherRoutingMixin, ContraptionVisualLevelMixin, FlywheelStorageAccessor, FlywheelStorageVetoMixin, SableContraptionPosesMixin, VeilPostProcessingMixin, ContraptionColliderInvoker, IplContraptionRenderPoses (+2 more)
+Nodes (10): IplProjectionRenderSequence, Cursor, ChunkedRenderDataMixin, ClientSubLevelAccessor, LevelRendererProjectionMixin, SodiumWorldRendererMixin, MixinMultiBufferSourceBufferSource, MixinShaderInstanceForIris (+2 more)
 
-### Community 148 - "Быстрый обход блоков при поиске рамок порталов (FastBlockAccess)"
-Cohesion: 0.14
-Nodes (4): LevelChunkSectionAccessor, FastBlockAccess, FrameSearching, FrameSearchingFunc
+### Community 147 - "MixinDistanceManager.java"
+Cohesion: 0.06
+Nodes (10): ContraptionVisualLevelMixin, SableContraptionPosesMixin, EntityGetterBridgeMixin, IplContraptionRenderPoses, IEEntityTrackingSection, IESectionedEntityCache, MixinDistanceManager, IELevelEntityGetterAdapter (+2 more)
 
-### Community 149 - "Контроллер интерфейса настройки Dimension Stack"
-Cohesion: 0.10
-Nodes (3): DimStackGuiController, DimStackGuiModel, DimStackScreen
+### Community 148 - "net.minecraft.server.MinecraftServer"
+Cohesion: 0.08
+Nodes (3): ChunkLoader, ChunkPosConsumer, DimensionalChunkPos
 
-### Community 150 - "Случайный выбор функций генератора мира хаоса"
-Cohesion: 0.10
-Nodes (10): ErrorTerrainComposition, CacheLoader<ChunkPos, RegionErrorTerrainGenerator>, FormulaGenerator, TriNumFunction, TriToTriFuncCPS, UniNumFunction, RandomSelector, Builder (+2 more)
+### Community 149 - "net.minecraft.client.gui.screens.Screen"
+Cohesion: 0.05
+Nodes (10): DimensionStackPreUpdateEvent, DimStackEntry, DimStackGuiController, DimStackGuiModel, DimStackInfo, PortalInfo, DimStackManagement, RemoteCallables (+2 more)
+
+### Community 150 - "Процедурный генератор формул хаотичного ландшафта"
+Cohesion: 0.29
+Nodes (3): CacheLoader<ChunkPos, RegionErrorTerrainGenerator>, RegionErrorTerrainGenerator, Composition
 
 ### Community 151 - "Итераторы арены объектов Rapier"
 Cohesion: 0.12
 Nodes (6): Drain<'_, T>, IntoIter<T>, Iter<'a, T>, Iter<'_, T>, IterMut<'a, T>, IterMut<'_, T>
 
-### Community 152 - "BlockManipulationServer.java"
-Cohesion: 0.05
-Nodes (9): BlockManipulationServer, Context, CrossPortalInteractionEvent, RemoteCallables, IPMcHelper, MixinBucketItem, PortalUtils, PortalAwareRaytraceResult (+1 more)
-
-### Community 154 - "RigidBodyActivation"
-Cohesion: 0.15
-Nodes (5): RigidBodyActivation, SleepRootState, TraversalPending, Traversed, Unknown
-
-### Community 155 - "PortalCameraPath"
-Cohesion: 0.15
-Nodes (5): IrisViewSpace, CrossPortalViewRendering, CrossPortalCamera, PortalCameraPath, Opening
-
-### Community 156 - "Рендер порталов через трафарет буфера (RendererUsingStencil)"
-Cohesion: 0.08
-Nodes (4): PortalFogOverlay, Fog, RendererUsingFrameBuffer, RendererUsingStencil
-
-### Community 157 - "Сцены физики и активные воксельные коллайдеры (scene.rs)"
-Cohesion: 0.21
-Nodes (3): MAX_SIZE, RESIZE_FRACTION, SubLevelOctree
-
-### Community 158 - "Мост вызовов при активном моде Iris (IrisInterface)"
+### Community 153 - "Интеграция с конвейером рендера Iris (IEIrisNewWorldRenderingPipeline)"
 Cohesion: 0.14
-Nodes (3): IPPortingLibCompat, OnIrisPresent, IEFrameBuffer
+Nodes (3): AccessorIrisCenterDepthSampler, AccessorIrisRenderTargets, AccessorIrisShaderStorageBufferHolder
+
+### Community 155 - "Рейкасты и захват посохом сквозь проекции (IplProjectionRaycast)"
+Cohesion: 0.18
+Nodes (4): IplStraddleStaffPick, PortalTarget, ProjectionHit, VisibleHit
+
+### Community 156 - "Модуль IrisPortalBackdrop"
+Cohesion: 0.22
+Nodes (3): IrisPortalBackdrop, PortalTexture, LayerView
 
 ### Community 159 - "Мост вызовов при активном моде Sodium (SodiumInterface)"
 Cohesion: 0.17
 Nodes (3): IESodiumWorldRenderer, IESodiumRenderSectionManager, OnSodiumPresent
 
-### Community 160 - "Группы карт измерений Атласа в нативах (ChartId, groups.rs)"
-Cohesion: 0.33
-Nodes (10): chart_bit(), image_group(), level_bit(), level_group(), MAX_CHART_BITS, rope_bit(), rope_group(), terrain_group() (+2 more)
+### Community 160 - "ActiveLevelColliderInfo"
+Cohesion: 0.08
+Nodes (19): BlockState, ChunkSection, find_collision_pairs(), get_overlapping_nodes(), chart_bit(), image_group(), level_bit(), level_group() (+11 more)
 
 ### Community 161 - "Поколоночный поиск блоков в объёме (BlockTraverse)"
-Cohesion: 0.31
+Cohesion: 0.29
 Nodes (4): BlockTraverse, BiIntFunc, IntFunc, TriIntFunc
 
-### Community 162 - "Рендер вида сквозь портал во фреймбуфер (WorldRenderInfo)"
-Cohesion: 0.19
-Nodes (3): GuiPortalScreen, Builder, IsometricParameters
+### Community 162 - ".init"
+Cohesion: 0.17
+Nodes (3): PortalShapeSerialization, Serializer, IPFeatureControl
 
-### Community 164 - "net.minecraft.client.gui.screens.Screen"
-Cohesion: 0.15
-Nodes (5): DimEntryWidget, ArrowType, conflicting, enabled, none
+### Community 163 - "org.spongepowered.asm.mixin.Mixin"
+Cohesion: 0.02
+Nodes (51): IplClusterOutlineAnchor, BlockClusterOutlineMixin, BlockEntityRenderDispatcherRoutingMixin, ContraptionEntityRendererMixin, CreateActuatorSyncMixin, CreateBearingSyncMixin, CreateClockworkSyncMixin, FlywheelEngineOriginMixin (+43 more)
 
 ### Community 165 - "final"
+Cohesion: 0.13
+Nodes (3): MixinSodiumChunkRenderList, MixinSodiumRenderRegion, IESodiumRenderRegion
+
+### Community 169 - "CustomPortalGeneration"
+Cohesion: 0.09
+Nodes (12): MixinItem_Interaction_Client, MixinItem_Interaction, CustomPortalGeneration, InitializationOk, InitializationResult, NotLoadedBecauseNoSrcDimensionValid, NotLoadedBecauseOfDstDimensionInvalid, CustomPortalGenManager (+4 more)
+
+### Community 171 - "DimEntryWidget"
+Cohesion: 0.19
+Nodes (5): DimEntryWidget, ArrowType, conflicting, enabled, none
+
+### Community 172 - "org.joml.Vector3d"
 Cohesion: 0.07
-Nodes (7): MixinIrisClearPass, MixinSodiumChunkRenderList, MixinSodiumRenderRegion, IEFrustum, MixinFrustum_FixDeadLoop, MixinFrustum, MixinPlayerChunkSender
+Nodes (6): IplRopeChartSync, IplStaffDragSessionControl, MergedMassTrackerAccessor, IplAtmosphereGradient, State, SodiumRenderingContext
 
-### Community 166 - "graph.rs"
-Cohesion: 0.60
-Nodes (5): index_twice(), Pair, Both, None, One
-
-### Community 170 - "SolverBodies"
-Cohesion: 0.02
-Nodes (73): FrictionModel, Coulomb, Simplified, JointGraphEdge, categorize_contacts(), categorize_joints(), AnyContactConstraintMut, Generic (+65 more)
-
-### Community 171 - "IplLinks"
-Cohesion: 0.12
-Nodes (3): IplTimeline, IplLinks, Group
-
-### Community 173 - "Предметы-инструменты IP и периферия (PortalWandItem)"
-Cohesion: 0.15
-Nodes (3): ResourceProvider, PeripheralModMain, PeripheralModEntryClient
-
-### Community 178 - "MixinClientLevel"
-Cohesion: 0.20
-Nodes (4): MixinClientPacketListener_Debug, MixinClientLevel, IEBlockStatePredictionHandler, MixinBlockStatePredictionHandler
+### Community 178 - ".getClientWorlds"
+Cohesion: 0.08
+Nodes (6): IplRopePacketRouting, RopePacketsMixin, RopeStrandChartMixin, CollisionHelperClient, IEBlockStatePredictionHandler, MixinBlockStatePredictionHandler
 
 ### Community 179 - "Сброс накопленных импульсов джойнтов при флипе (joint_transit.rs)"
-Cohesion: 0.33
+Cohesion: 0.29
 Nodes (6): chain_joint(), flexible_chain_resets_every_cache_and_preserves_configuration(), Java_ipl_sable_natives_IplRapierNatives_resetGroupJointImpulses(), missing_member_does_not_partially_mutate_the_chain(), reset_group(), rotated_ball_chain_stays_coherent_in_real_solver_steps()
 
-### Community 181 - "org.spongepowered.asm.mixin.Mixin"
-Cohesion: 0.02
-Nodes (85): IplClusterOutlineAnchor, AssemblyHelperMixin, CanFallHelperMixin, BlockClusterOutlineMixin, ClientLevelGhostEntityMixin, ContraptionEntityRendererMixin, CreateActuatorSyncMixin, CreateBearingSyncMixin (+77 more)
-
-### Community 183 - ".renderPortalArea"
-Cohesion: 0.13
-Nodes (3): IPIrisHelper, IrisCompatibilityPortalRenderer, SecondaryFrameBuffer
+### Community 180 - "ClientPerformanceMonitor"
+Cohesion: 0.11
+Nodes (3): BlockManipulationClient, ClientPerformanceMonitor, Record
 
 ### Community 185 - "Ленивые отображения списков и кортежи (Helper)"
 Cohesion: 0.15
-Nodes (4): Supplier<T>, Iterator<T>, AbstractList<B>, Iterator<S>
+Nodes (4): Supplier<T>, Iterator<Tuple<A, B>>, Iterator<T>, Iterator<S>
 
-### Community 186 - "utils/mod.rs"
-Cohesion: 0.02
-Nodes (49): BLOCK_SOLVER_ENABLED, CopySign, N, Real, SimdReal, Vector2<N>, Vector3<N>, CrossProduct (+41 more)
+### Community 186 - "SimdRealCopy"
+Cohesion: 0.23
+Nodes (6): CopySign, N, Real, SimdReal, Vector2<N>, Vector3<N>
+
+### Community 187 - "IndexMut2"
+Cohesion: 0.27
+Nodes (3): IndexMut2, [T], Vec<T>
 
 ### Community 188 - "Очередь подписок на внутренние события Rapier (PubSub)"
 Cohesion: 0.15
 Nodes (4): PubSub, PubSub<T>, PubSubCursor, Subscription
 
-### Community 189 - "PortalWandItem"
-Cohesion: 0.11
-Nodes (6): PortalWandItem, Mode, COPY_PORTAL, CREATE_PORTAL, DRAG_PORTAL, PortalWandItemClient
-
-### Community 191 - "net.minecraft.world.level.ClipContext"
-Cohesion: 0.14
-Nodes (3): ClipContextAccessor, IEClipContext, PortalCameraClip
-
 ### Community 193 - "IplClientProjections"
-Cohesion: 0.10
-Nodes (7): StraddleProjection, IplStraddleRenderCache, Pass, IplSubLevelRenderVisibility, IplClientProjections, StraddleProjection, RenderCacheTest
+Cohesion: 0.09
+Nodes (7): IplClientProjections, StraddleProjection, IplStraddleRenderCache, Pass, IplClientProjections, StraddleProjection, RenderCacheTest
+
+### Community 194 - "Сущность портала, зеркала и флип корабля (Portal, IplShipFlip)"
+Cohesion: 0.36
+Nodes (4): VerticalConnectingPortal, ConnectorType, ceil, floor
 
 ### Community 195 - "Битовые маски групп столкновений Rapier (InteractionGroups)"
 Cohesion: 0.22
 Nodes (4): InteractionGroups, InteractionTestMode, And, Or
 
-### Community 196 - ".init"
-Cohesion: 0.09
-Nodes (5): IPModMainClient, DubiousThings, GcMonitor, SharedBlockMeshBuffers, CountDownInt
+### Community 196 - ".register"
+Cohesion: 0.05
+Nodes (10): ClientDebugCommand, RemoteCallables, TestRemoteCallable, IPModMainClient, DubiousThings, GcMonitor, IPModEntryClient, ForceMainThreadRebuild (+2 more)
 
-### Community 199 - "Реестр контрапций на кораблях и коллизии (IplContraptions)"
-Cohesion: 0.11
-Nodes (3): IplContraptionCollisionClient, IplContraptionKind, IplContraptions
+### Community 197 - "PortalWandItem"
+Cohesion: 0.12
+Nodes (5): PortalWandItem, Mode, COPY_PORTAL, CREATE_PORTAL, DRAG_PORTAL
+
+### Community 199 - "net.minecraft.world.entity.Entity"
+Cohesion: 0.07
+Nodes (9): IplContraptionCollisionClient, IplCreateContraptions, AngleSnapshot, AngleTracker, Blocks, TransferState, AbstractContraptionEntityAccessor, IplContraptionKind (+1 more)
 
 ### Community 200 - "net.minecraft.client.renderer.texture.TextureAtlasSprite"
-Cohesion: 0.14
-Nodes (3): Invoker, IETextureSheetParticle, FreeSwirlParticle
+Cohesion: 0.12
+Nodes (4): IrisPortalSurface, ShadowCaster, IETextureSheetParticle, FreeSwirlParticle
 
-### Community 205 - ".register"
-Cohesion: 0.13
-Nodes (3): ClientDebugCommand, RemoteCallables, IPConfigGUI
-
-### Community 207 - "Расширение телепортации для особых сущностей (Эндер-дракон)"
-Cohesion: 0.23
-Nodes (3): ImmPtlEntityExtension, MixinEnderDragon, MixinFishingHook
+### Community 201 - "Коллизии сущностей на границе портала (PortalCollisionHandler)"
+Cohesion: 0.07
+Nodes (4): CollisionHelper, PortalCollisionEntry, PortalCollisionHandler, AbstractList<B>
 
 ### Community 209 - "Вспомогательная вёрстка экранов GUI (GuiHelper)"
-Cohesion: 0.17
+Cohesion: 0.18
 Nodes (5): DimStackEntryEditScreen, GuiHelper, LayoutElement, LayoutFunc, Rect
 
-### Community 210 - "Отображение поз проекций корабля (IplStraddlePoseMap)"
-Cohesion: 0.13
-Nodes (6): IplProjectionRenderSequence, Cursor, ClientSubLevelAccessor, FlywheelLightStorageMixin, CompanionProjectOutMixin, ClientSubLevel
-
-### Community 213 - "LevelRendererProjectionMixin.java"
-Cohesion: 0.08
-Nodes (6): ChunkedRenderDataMixin, LevelRendererProjectionMixin, ShaderInstanceClipMixin, SodiumWorldRendererMixin, MixinMultiBufferSourceBufferSource, MixinShaderInstanceForIris
-
 ### Community 214 - "ImmPtlChunkTracking"
-Cohesion: 0.05
-Nodes (10): ChunkVisibility, PerformanceLevel, bad, good, medium, ServerPerformanceMonitor, ClientPerformanceMonitor, Record (+2 more)
+Cohesion: 0.06
+Nodes (9): ChunkVisibility, RemoteCallables, PerformanceLevel, bad, good, medium, ServerPerformanceMonitor, PacketRedirectionClient (+1 more)
 
-### Community 216 - "ClientPortalWandPortalDrag.java"
-Cohesion: 0.08
-Nodes (14): ClientPortalWandPortalCreation, ProtoPortal, Stage, Completed, PlacingFirstSideLeftBottom, PlacingFirstSideLeftTop, PlacingFirstSideRightBottom, PlacingSecondSideLeftBottom (+6 more)
-
-### Community 217 - "RectInvariant"
-Cohesion: 0.18
-Nodes (9): RectInvariant, FLIP_X, FLIP_X_ROTATE_180, FLIP_X_ROTATE_270, FLIP_X_ROTATE_90, IDENTITY, ROTATE_180, ROTATE_270 (+1 more)
-
-### Community 218 - "Модуль fp_flags (DisableFloatingPointExceptionsFlags)"
-Cohesion: 0.27
-Nodes (4): DisableFloatingPointExceptionsFlags, feholdexcept(), fesetenv(), FlushToZeroDenormalsAreZeroFlags
-
-### Community 219 - "Рукопожатие конфигурации при входе на сервер"
-Cohesion: 0.12
-Nodes (7): C2SConfigCompletePacket, ImmPtlConfigurationTask, ModVersion, S2CConfigStartPacket, Type, addDimensionList, mainDimensionList
+### Community 219 - "ClientTeleportationManager"
+Cohesion: 0.07
+Nodes (9): CLIENT_WORLD_LOAD_EVENT, IEClientPlayNetworkHandler, IEParticleManager, MixinFogRenderer, GlobalPortalStorageClient, ClientTeleportationManager, TeleportationRec, MixinFogRenderer_A_CVB (+1 more)
 
 ### Community 220 - "Модуль release (with)"
 Cohesion: 0.18
@@ -1054,56 +1046,52 @@ Cohesion: 0.18
 Nodes (10): community_bridge, custom, github, issuehunt, ko_fi, liberapay, open_collective, otechie (+2 more)
 
 ### Community 223 - "dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer"
-Cohesion: 0.09
-Nodes (5): IplLagProbe, Window, IplPerfDiagnostics, Counter, ServerSubLevelContainerMixin
+Cohesion: 0.06
+Nodes (8): IplLagProbe, Window, IplPerfDiagnostics, Counter, CompanionIntersectMixin, IplStraddleCollisionClip, ClippedIterator, State
 
 ### Community 227 - "Генератор парящих островов (NormalSkylandGenerator)"
 Cohesion: 0.12
 Nodes (4): NormalSkylandGenerator, IEChunkGenerator_AlternateDim, IENoiseGeneratorSettings, IENoiseRouterData
 
-### Community 228 - ".render"
-Cohesion: 0.10
-Nodes (7): Run, Vertex, IplStaffFocus, Sample, IplStaffPortalBeamRenderer, FrameRuns, StaffBeamMixin
-
 ### Community 229 - "Модуль release.yml"
 Cohesion: 0.22
 Nodes (9): needs, permissions, runs-on, timeout-minutes, jobs, jar, name, permissions (+1 more)
 
-### Community 235 - "Модуль IplClientCommand"
-Cohesion: 0.31
-Nodes (5): IplClientCommand, PortalShadow, black, none, purple_glass
+### Community 233 - "Entity"
+Cohesion: 0.04
+Nodes (9): ImmPtlEntityExtension, IEServerEntityManager, IEServerWorld, MixinPersistentEntitySectionManager, MixinEnderDragon, MixinFishingHook, ScaleUtils, RemoteCallables (+1 more)
 
 ### Community 236 - "Модуль draft_release"
 Cohesion: 0.22
 Nodes (9): default, description, type, draft_release, on, push, workflow_dispatch, tags (+1 more)
 
-### Community 237 - "BlockPos"
-Cohesion: 0.02
-Nodes (26): SableBridge, SableImpl, IEServerPlayerEntity, MyDecodeException, MixinContainerOpenersCounter, MixinServerPlayer, O_O, CustomPortalGeneration (+18 more)
+### Community 238 - "graph.rs"
+Cohesion: 0.15
+Nodes (16): Direction, Incoming, Outgoing, DIRECTIONS, Edge, Edges, edges_walker_mut(), EdgesWalkerMut (+8 more)
 
-### Community 240 - "MixinServerLevel.java"
+### Community 240 - "ImmPtlChunkTickets"
 Cohesion: 0.12
-Nodes (7): IEServerChunkCache, IEServerEntityManager, IEServerWorld, MixinDistanceManager_Debug, MixinPersistentEntitySectionManager, MixinServerChunkCache, MixinServerLevel
-
-### Community 242 - "Формы и триггеры генерации кастомных порталов (PortalGenForm)"
-Cohesion: 0.18
-Nodes (6): MixinItem_Interaction_Client, MixinItem_Interaction, PortalGenTrigger, ConventionalDimensionChangeTrigger, ThrowItemTrigger, UseItemTrigger
+Nodes (3): ImmPtlChunkTickets, ChunkTicketInfo, MixinDistanceManager_Debug
 
 ### Community 243 - "Модуль release (natives)"
 Cohesion: 0.25
 Nodes (8): natives, arch, os, name, runs-on, strategy, timeout-minutes, matrix
 
+### Community 245 - "GeometryUtil"
+Cohesion: 0.16
+Nodes (3): GeometryUtil, BiDoublePredicate, Line2D
+
 ### Community 247 - "IntraClusterRelation"
 Cohesion: 0.29
 Nodes (5): IntraClusterRelation, FLIPPED, PARALLEL, REVERSE, SAME
 
-### Community 249 - "WorldRenderInfo"
+### Community 249 - "qouteall.imm_ptl.core.miscellaneous.IPVanillaCopy"
 Cohesion: 0.05
-Nodes (9): IplForeignPerspective, Veil, MixinSodiumRenderSectionManager, IECamera, MixinCamera, PehkuiInterfaceInitializerClient, WorldRenderInfo, FrameCameraInputs (+1 more)
+Nodes (7): MixinGameRenderer_Isometric, MixinFrustum_FixDeadLoop, MixinGameRenderer, MixinClientLevel_Sound, DimensionRenderHelper, CrossPortalEntityRenderer, CrossPortalSound
 
-### Community 250 - "IndexMut2"
-Cohesion: 0.27
-Nodes (3): IndexMut2, [T], Vec<T>
+### Community 250 - "Модуль IplClientCommand"
+Cohesion: 0.31
+Nodes (5): IplClientCommand, PortalShadow, black, none, purple_glass
 
 ### Community 253 - "Модуль portal_wand (Immersive Portals Handheld Tool Ite)"
 Cohesion: 0.32
@@ -1113,14 +1101,6 @@ Nodes (8): Command Stick Item Texture (command_stick.png), Portal Wand Item Text
 Cohesion: 0.38
 Nodes (7): steps, steps, id, if, name, run, uses
 
-### Community 257 - "net.minecraft.world.phys.AABB"
-Cohesion: 0.04
-Nodes (4): CollisionHelper, PortalCollisionHandler, MixinEntity, Range
-
-### Community 260 - "Plane"
-Cohesion: 0.13
-Nodes (6): FrustumCuller, BatchTestResult, all_false, all_true, both, Frustum4Planes
-
 ### Community 261 - "Модуль IPGlobal (EndPortalMode)"
 Cohesion: 0.33
 Nodes (6): EndPortalMode, normal, scaledView, scaledViewRotating, toObsidianPlatform, vanilla
@@ -1129,17 +1109,25 @@ Nodes (6): EndPortalMode, normal, scaledView, scaledViewRotating, toObsidianPlat
 Cohesion: 0.29
 Nodes (6): command, enabled, type, mcp, graphify, $schema
 
-### Community 269 - "VertexBufferMixin"
-Cohesion: 0.06
-Nodes (9): BufferBuilderAccessor, MeshDataMixin, VertexBufferMixin, IplSectionRanges, BufferAccess, Holder, Layer, Ranges (+1 more)
+### Community 263 - "RectInvariant"
+Cohesion: 0.18
+Nodes (9): RectInvariant, FLIP_X, FLIP_X_ROTATE_180, FLIP_X_ROTATE_270, FLIP_X_ROTATE_90, IDENTITY, ROTATE_180, ROTATE_270 (+1 more)
+
+### Community 271 - "MiscHelper"
+Cohesion: 0.13
+Nodes (3): DimensionIdRecord, MiscHelper, DimensionIDJsonAdapter
+
+### Community 272 - "net.minecraft.client.multiplayer.ClientLevel"
+Cohesion: 0.02
+Nodes (34): ClientCleanupEvent, ClientExitEvent, IplStaffPortalBeamStage, LevelRendererAccessor, LevelRendererContraptionMixin, LevelRendererOutlineMixin, BuildScratch, ClientWorldLoader (+26 more)
 
 ### Community 273 - "Модуль skyland (Immersive Portals Alternate Dimensi)"
 Cohesion: 0.47
 Nodes (6): Bright Skyland Dimension Icon (bright_skyland.png), Bright Void Dimension Icon (bright_void.png), Chaos Dimension Icon (chaos.png), Immersive Portals Alternate Dimension GUI Icons, Skyland Dimension Icon (skyland.png), Void Dimension Icon (void.png)
 
-### Community 274 - "org.joml.Matrix4f"
-Cohesion: 0.02
-Nodes (14): ClientCleanupEvent, CHelper, IPFlywheelCompat, SodiumInterface, IEWorldRenderer, StableClientTimer, PortalRendering, RenderStates (+6 more)
+### Community 274 - "Portal"
+Cohesion: 0.04
+Nodes (6): CHelper, MyRenderHelper, DrawFbInAreaShader, ViewAreaRenderer, GL30, Portal
 
 ### Community 275 - "Модуль run-ci-checks.sh"
 Cohesion: 0.70
@@ -1153,6 +1141,10 @@ Nodes (5): marten, rapier3d, rapier3d-meshloader, rapier3d-urdf, sable_rapier
 Cohesion: 0.40
 Nodes (5): RenderMode, compatibility, debug, none, normal
 
+### Community 282 - "Mesh2D"
+Cohesion: 0.06
+Nodes (5): GeometryPortalShape, SpecialFlatPortalShape, Mesh2D, Rect, Vec2d
+
 ### Community 285 - "Модуль release (env)"
 Cohesion: 0.50
 Nodes (4): GH_TOKEN, JAR, VERSION, env
@@ -1161,53 +1153,49 @@ Nodes (4): GH_TOKEN, JAR, VERSION, env
 Cohesion: 0.67
 Nodes (3): host_path(), MSYS_NO_PATHCONV, build-cross.sh script
 
-### Community 291 - "NetherPortalMode"
+### Community 292 - "IplEntityPortalModels"
+Cohesion: 0.07
+Nodes (12): IplEntityPortalModels, Candidate, Drawn, EntityDraw, Entry, Pass, SelfView, EYES (+4 more)
+
+### Community 355 - "org.spongepowered.asm.mixin.Mixin"
+Cohesion: 0.02
+Nodes (47): ClientLevelGhostEntityMixin, ClientWorldLoaderMixin, ContraptionHandlerRemoteMixin, FlywheelEmbeddedEnvironmentMixin, FlywheelEnvironmentStorageMixin, FlywheelStorageVetoMixin, GlStateManagerMixin, MinecraftMixin (+39 more)
+
+### Community 362 - "minecraft"
+Cohesion: 0.04
+Nodes (7): IPConfigGUI, MixinCreateWorldScreen_CVB, PortalHelperItem, McRemoteProcedureCall, McRemoteProcedureCallClient, ImplRemoteProcedureCallClient, Circle
+
+### Community 364 - "NetherPortalMode"
 Cohesion: 0.40
 Nodes (5): NetherPortalMode, adaptive, disabled, normal, vanilla
 
-### Community 292 - "IplEntityPortalModels"
-Cohesion: 0.07
-Nodes (11): IplEntityPortalModels, Candidate, EntityDraw, Entry, Pass, SelfView, EYES, HIDDEN (+3 more)
+### Community 367 - "FormulaGenerator"
+Cohesion: 0.16
+Nodes (6): FormulaGenerator, TriNumFunction, TriToTriFuncCPS, UniNumFunction, RandomSelector, Builder
 
-### Community 354 - "Vec3"
-Cohesion: 0.03
-Nodes (15): IplPortalParticlePaths, Impl, BlockManipulationClient, RemoteCallables, IERayTraceContext, IEEntity_Collision, MixinClipContext, PortalLocalXY (+7 more)
-
-### Community 355 - "org.spongepowered.asm.mixin.injection.Inject"
-Cohesion: 0.01
-Nodes (44): ContraptionHandlerRemoteMixin, FlywheelEmbeddedEnvironmentMixin, FlywheelEnvironmentStorageMixin, GlStateManagerMixin, MinecraftMixin, RenderDispatcherBlockEntityClipMixin, RopeStrandChartMixin, StaffClientHandlerMixin (+36 more)
-
-### Community 364 - "com.mojang.blaze3d.vertex.PoseStack"
+### Community 374 - "net.minecraft.world.phys.AABB"
 Cohesion: 0.05
-Nodes (6): LevelRendererAccessor, ShadowCaster, WireRenderingHelper, OverlayRendering, ClippedQuadConsumer, Corner
-
-### Community 373 - "Клиентская цепочка захвата посоха при флипе (IplGrabChainClient)"
-Cohesion: 0.15
-Nodes (3): IplGrabChainClient, ChainState, RemoteCallables
-
-### Community 374 - "net.minecraft.world.phys.Vec3"
-Cohesion: 0.05
-Nodes (9): UnilateralPortalState, BoxPortalShape, InnerSectionRange, PortalShape, RectangularPortalShape, SpecialFlatPortalShape, BoxPredicateF, RayTraceResult (+1 more)
+Nodes (7): UnilateralPortalState, BoxPortalShape, InnerSectionRange, PortalShape, RectangularPortalShape, BoxPredicateF, IplApertureGrace
 
 ## Knowledge Gaps
-- **227 isolated node(s):** `ParallelSolverConstraints<TwoBodyConstraint>`, `NoImpacts`, `IslandManager`, `None`, `SubtreeOptimizer` (+222 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1763 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **164 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **227 isolated node(s):** `ParallelSolverConstraints<TwoBodyConstraint>`, `NoImpacts`, `IslandManager`, `TraversalPending`, `Traversed` (+222 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1780 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **156 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Vec3` connect `Vec3` to `Entity`, `net.minecraft.core.Direction`, `.createMirror`, `Хуки взаимодействия игрока с блоками и освещения Flywheel`, `StraddleMapping`, `.switchAndRenderTheWorld`, `ClientPortalWandPortalDrag`, `Plane`, `.getX`, `net.minecraft.server.level.ServerPlayer`, `Флип корабля и сетевая рассылка сессий (IplShipFlip, IplStraddleSessionSync)`, `IplRouteFrame`, `PortalCommand`, `dev.ryanhcode.sable.sublevel.SubLevel`, `Маршрутизация моделей блок-сущностей и перехват Flywheel`, `Разрезание и маршрутизация 3D-моделей через проёмы (IplRouteSolver)`, `IplPieceRender`, `org.jetbrains.annotations.Nullable`, `org.joml.Vector3d`, `IplStaffBeamRoutes`, `CompoundTag`, `Повоксельная карта кусков и дерево проекций (IplPieceMap, IplProjectionTree)`, `IplGrabChain`, `Portal`, `IplGrabLink`, `IplRapierNatives`, `Интеграция контрапций Create и развёртка углов (IplCreateContraptions)`, `dev.ryanhcode.sable.sublevel.ServerSubLevel`, `Рейкасты и захват посохом сквозь проекции (IplProjectionRaycast)`, `DQuaternion`, `ParticleTeleportation`, `dev.ryanhcode.sable.companion.math.BoundingBox3dc`, `net.minecraft.world.level.Level`, `Переезд корабля между измерениями и призрак (IplParentDimSync)`, `Серверный трекинг чанков через порталы и жезл порталов`, `ClientTeleportationManager`, `Отрисовка сущностей на границе портала (CrossPortalEntityRenderer)`, `net.minecraft.client.renderer.MultiBufferSource`, `Аксессоры часов интерполяции, луча посоха и масс`, `Helper`, `Видимость порталов и аппаратные GL-запросы (PortalRenderInfo)`, `Декодирование пакетов позиции игрока на проекции`, `Модуль CloudContext`, `net.minecraft.network.chat.Component`, `StaticFieldsSwappingManager`, `org.spongepowered.asm.mixin.Shadow`, `org.spongepowered.asm.mixin.injection.ModifyVariable`, `PortalScreenCulling`, `IplClipPlanes`, `.registerPortalAnimationCommands`, `net.minecraft.world.entity.EntityType`, `Двухфазный перенос сущностей и контрапций плота (IplPlotEntityTransit)`, `Форма и границы портала (PortalLike)`, `MixinEntitySectionStorage.java`, `MyTaskList`, `BlockManipulationServer.java`, `com.mojang.serialization.MapCodec`, `PortalCameraPath`, `Рендер порталов через трафарет буфера (RendererUsingStencil)`, `Рендер вида сквозь портал во фреймбуфер (WorldRenderInfo)`, `net.minecraft.client.gui.screens.Screen`, `final`, `org.spongepowered.asm.mixin.Mixin`, `PortalRenderer`, `net.minecraft.world.level.ClipContext`, `IplClientProjections`, `net.minecraft.client.renderer.texture.TextureAtlasSprite`, `.findEntitiesRough`, `MixinClientLevel_Sound.java`, `.register`, `Отображение поз проекций корабля (IplStraddlePoseMap)`, `ImmPtlChunkTracking`, `ClientPortalWandPortalDrag.java`, `.render`, `BlockPos`, `TrackingSystemMixin.java`, `Цепочка захвата посоха при флипе корабля (IplGrabChain)`, `WorldRenderInfo`, `net.minecraft.world.phys.AABB`, `Plane`, `net.minecraft.network.protocol.common.custom.CustomPacketPayload`, `org.joml.Matrix4f`, `Mesh2D`, `IplEntityPortalModels`, `org.spongepowered.asm.mixin.injection.Inject`, `com.mojang.blaze3d.vertex.PoseStack`, `net.minecraft.world.phys.Vec3`?**
-  _High betweenness centrality (0.110) - this node is a cross-community bridge._
+- **Why does `Vec3` connect `Vec3` to `com.llamalad7.mixinextras.injector.wrapoperation.Operation`, `IplContraptionShape`, `PortalAPI`, `net.minecraft.core.Direction`, `net.minecraft.server.level.ServerPlayer`, `StraddleMapping`, `ClientPortalWandPortalDrag`, `NBT-сериализация меток кусков и сессий`, `net.minecraft.client.renderer.MultiBufferSource`, `Override`, `net.minecraft.world.level.block.state.BlockState`, `ClientPortalWandPortalDrag.java`, `Nullable`, `BlockPos`, `net.minecraft.world.level.Level`, `.generateScaledViewEndPortal`, `Маршрутизация моделей блок-сущностей и перехват Flywheel`, `PortalCommand`, `dev.ryanhcode.sable.sublevel.SubLevel`, `PortalGenInfo`, `PortalAnimationDriver`, `dev.ryanhcode.sable.sublevel.ClientSubLevel`, `org.spongepowered.asm.mixin.Shadow`, `org.joml.Matrix4d`, `org.slf4j.Logger`, `org.spongepowered.asm.mixin.Shadow`, `IplGrabLink`, `Aperture`, `Recording`, `CompoundTag`, `PortalState`, `StaffDragSessionMixin.java`, `net.minecraft.server.MinecraftServer`, `Portal`, `net.minecraft.server.level.ServerLevel`, `Трекер истории кусков и протяжка проёмов (IplPieceTracker)`, `net.minecraft.world.level.ClipContext`, `DQuaternion`, `Plane`, `ParticleTeleportation`, `ServerTeleportationManager`, `at`, `org.spongepowered.asm.mixin.injection.Redirect`, `Type`, `Серверный трекинг чанков через порталы и жезл порталов`, `org.joml.Matrix4d`, `BlockPortalShape`, `com.mojang.blaze3d.vertex.VertexConsumer`, `org.joml.Matrix4f`, `net.minecraft.world.level.block.state.BlockState`, `Видимость порталов и аппаратные GL-запросы (PortalRenderInfo)`, `Декодирование пакетов позиции игрока на проекции`, `net.minecraft.world.entity.EntityType`, `Задачи MyTask`, `.registerPortalAnimationCommands`, `IEChunkMap`, `net.minecraft.world.entity.EntityType`, `PortalState`, `org.spongepowered.asm.mixin.injection.ModifyVariable`, `Матрицы камеры и обёртки рендера (GameRenderer, Staff)`, `com.mojang.blaze3d.vertex.VertexConsumer`, `LevelRendererProjectionMixin.java`, `net.minecraft.client.gui.screens.Screen`, `net.minecraft.core.BlockPos`, `.get`, `Рейкасты и захват посохом сквозь проекции (IplProjectionRaycast)`, `PortalUtils`, `org.spongepowered.asm.mixin.Mixin`, `CustomPortalGeneration`, `DimEntryWidget`, `org.joml.Vector3d`, `Отрисовка каркасных линий и рамок жезла (WireRenderingHelper)`, `ClientPerformanceMonitor`, `EndPortalEntity`, `VisibleSectionDiscovery`, `IplClientProjections`, `.register`, `net.minecraft.client.renderer.texture.TextureAtlasSprite`, `Коллизии сущностей на границе портала (PortalCollisionHandler)`, `ImmPtlChunkTracking`, `ClientTeleportationManager`, `Entity`, `GeometryUtil`, `qouteall.imm_ptl.core.miscellaneous.IPVanillaCopy`, `RectInvariant`, `net.minecraft.client.multiplayer.ClientLevel`, `Portal`, `Mesh2D`, `IplEntityPortalModels`, `Модуль CloudContext`, `org.spongepowered.asm.mixin.Mixin`, `Модуль CrossPortalPresence.java`, `minecraft`, `net.minecraft.world.phys.AABB`?**
+  _High betweenness centrality (0.106) - this node is a cross-community bridge._
 - **What connects `ParallelSolverConstraints<TwoBodyConstraint>`, `NoImpacts`, `IslandManager` to the rest of the system?**
   _227 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Ядро геометрии и узкой фазы Rapier (ColliderSet, NarrowPhase)` be split into smaller, more focused modules?**
-  _Cohesion score 0.015934131027129487 - nodes in this community are weakly interconnected._
-- **Why does `Portal` connect `Portal` to `net.minecraft.world.phys.AABB`, `Целочисленные коробки и поиск рамок Незер-портала (IntBox)`, `Entity`, `Plane`, `GlobalPortalStorage`, `.createMirror`, `RendererDebug`, `Автопривязка Незер-порталов на борту кораблей (IplShipNetherPortal)`, `org.joml.Matrix4f`, `StraddleMapping`, `MyTaskList`, `ClientPortalWandPortalDrag`, `Plane`, `BlockManipulationServer.java`, `net.minecraft.server.level.ServerPlayer`, `Флип корабля и сетевая рассылка сессий (IplShipFlip, IplStraddleSessionSync)`, `IplRouteFrame`, `PortalCommand`, `dev.ryanhcode.sable.sublevel.SubLevel`, `Рендер порталов через трафарет буфера (RendererUsingStencil)`, `PortalCameraPath`, `Mesh2D`, `Рендер вида сквозь портал во фреймбуфер (WorldRenderInfo)`, `IplEntityPortalModels`, `BreakablePortalEntity`, `org.jetbrains.annotations.Nullable`, `org.joml.Vector3d`, `Модуль RendererDummy`, `IplStaffBeamRoutes`, `CompoundTag`, `Повоксельная карта кусков и дерево проекций (IplPieceMap, IplProjectionTree)`, `Экспериментальный рендерер порталов для Iris`, `PortalAnimation`, `MixinClientLevel`, `IplGrabChain`, `.setPortalShapeByMesh`, `org.spongepowered.asm.mixin.Mixin`, `IplGrabLink`, `.renderPortalArea`, `IplRapierNatives`, `PortalRenderer`, `net.minecraft.world.level.ClipContext`, `DimStackInfo`, `IplClientProjections`, `dev.ryanhcode.sable.sublevel.ServerSubLevel`, `Рейкасты и захват посохом сквозь проекции (IplProjectionRaycast)`, `Жизненный цикл сессий и пути порталов (IplSessionLifecycle)`, `DQuaternion`, `.findEntitiesRough`, `dev.ryanhcode.sable.companion.math.BoundingBox3dc`, `net.minecraft.world.level.Level`, `IrisViewContexts`, `MixinClientLevel_Sound.java`, `ParticleTeleportation`, `Серверный трекинг чанков через порталы и жезл порталов`, `ClientTeleportationManager`, `ImmPtlChunkTracking`, `ShadowCaster`, `IplStraddleSessionStore`, `Отрисовка сущностей на границе портала (CrossPortalEntityRenderer)`, `Vec3`, `Helper`, `WorldRenderInfo`, `Видимость порталов и аппаратные GL-запросы (PortalRenderInfo)`, `IrisPortalRenderer`, `com.mojang.blaze3d.vertex.PoseStack`, `BlockPos`, `Цепочка захвата посоха при флипе корабля (IplGrabChain)`, `net.minecraft.network.chat.Component`, `org.spongepowered.asm.mixin.Shadow`, `Клиентская цепочка захвата посоха при флипе (IplGrabChainClient)`, `net.minecraft.world.phys.Vec3`, `PortalScreenCulling`, `IplClipPlanes`, `.registerPortalAnimationCommands`, `Синхронизация клиентских миров и пакетов верёвок`?**
-  _High betweenness centrality (0.094) - this node is a cross-community bridge._
+  _Cohesion score 0.013846117680246363 - nodes in this community are weakly interconnected._
+- **Why does `Portal` connect `Portal` to `net.minecraft.core.Direction`, `Матрицы камеры и обёртки рендера (GameRenderer, Staff)`, `net.minecraft.server.level.ServerPlayer`, `StraddleMapping`, `BreakablePortalEntity`, `ClientPortalWandPortalDrag`, `net.minecraft.client.multiplayer.ClientLevel`, `NBT-сериализация меток кусков и сессий`, `Portal`, `Override`, `net.minecraft.world.level.block.state.BlockState`, `net.minecraft.client.gui.screens.Screen`, `Nullable`, `PortalGenInfo`, `net.minecraft.core.BlockPos`, `net.minecraft.world.level.Level`, `.get`, `Рейкасты и захват посохом сквозь проекции (IplProjectionRaycast)`, `.generateScaledViewEndPortal`, `dev.ryanhcode.sable.sublevel.SubLevel`, `BlockPos`, `PortalCommand`, `Mesh2D`, `PortalUtils`, `Модуль IrisPortalBackdrop`, `dev.ryanhcode.sable.sublevel.ClientSubLevel`, `IplEntityPortalModels`, `org.joml.Matrix4d`, `org.slf4j.Logger`, `org.spongepowered.asm.mixin.Shadow`, `PortalAnimationDriver`, `org.spongepowered.asm.mixin.Shadow`, `IplGrabLink`, `org.joml.Vector3d`, `Aperture`, `CompoundTag`, `PortalState`, `net.minecraft.server.MinecraftServer`, `ClientPerformanceMonitor`, `EndPortalEntity`, `Vec3`, `VisibleSectionDiscovery`, `Автопривязка Незер-порталов на борту кораблей (IplShipNetherPortal)`, `net.minecraft.server.level.ServerLevel`, `IplClientProjections`, `Трекер истории кусков и протяжка проёмов (IplPieceTracker)`, `net.minecraft.world.level.ClipContext`, `Сущность портала, зеркала и флип корабля (Portal, IplShipFlip)`, `DQuaternion`, `net.minecraft.client.renderer.texture.TextureAtlasSprite`, `Коллизии сущностей на границе портала (PortalCollisionHandler)`, `Plane`, `ServerTeleportationManager`, `at`, `ParticleTeleportation`, `Type`, `Серверный трекинг чанков через порталы и жезл порталов`, `ImmPtlChunkTracking`, `IplStraddleSessionStore`, `ClientTeleportationManager`, `com.mojang.blaze3d.vertex.VertexConsumer`, `org.joml.Matrix4f`, `.registerPortalAnimationCommands`, `org.spongepowered.asm.mixin.Mixin`, `net.minecraft.world.level.block.state.BlockState`, `Видимость порталов и аппаратные GL-запросы (PortalRenderInfo)`, `net.minecraft.world.entity.EntityType`, `Модуль CrossPortalPresence.java`, `minecraft`, `Entity`, `Задачи MyTask`, `Форматирование NBT-информации о порталах в чат`, `net.minecraft.world.phys.AABB`, `IrisViewContexts`, `qouteall.imm_ptl.core.miscellaneous.IPVanillaCopy`, `PortalState`?**
+  _High betweenness centrality (0.095) - this node is a cross-community bridge._
 - **Should `MultibodyJointSet` be split into smaller, more focused modules?**
-  _Cohesion score 0.022796352583586626 - nodes in this community are weakly interconnected._
-- **Why does `Real` connect `Real` to `Ядро геометрии и узкой фазы Rapier (ColliderSet, NarrowPhase)`, `MultibodyJointSet`, `utils/mod.rs`, `Шарниры, оси и моторы Rapier (GenericJoint)`, `Твёрдые тела, плавучесть и CCD в Rapier (RigidBody)`, `Пайплайн пространственных запросов и контроллер персонажа Rapier`, `scene.rs`, `parallel_solver_constraints.rs`, `RigidBodyActivation`, `SolverBodies`, `Штифтово-пазовый шарнир Rapier (PinSlotJoint)`, `scene.rs`, `PrismaticJoint`, `Коллайдеры уровней и инвариантные позы контрапций (ActiveLevelColliderInfo)`, `utils/mod.rs`, `Жёсткое соединение тел в Rapier (FixedJoint)`, `Корневой JNI-интерфейс нативной библиотеки Rapier (lib.rs)`, `Нативное расширение кусков и апертур ABI 10 (ipl_ext.rs)`, `Нативная симуляция верёвок Sable в Rapier (rope.rs)`, `Отладочный рендер физической сцены Rapier`, `Пружинные соединения тел в Rapier (SpringJoint)`, `FixedJoint`, `Настройка частоты солвера и воксельных коллайдеров (voxel_collider.rs)`?**
-  _High betweenness centrality (0.076) - this node is a cross-community bridge._
+  _Cohesion score 0.023345408544649532 - nodes in this community are weakly interconnected._
+- **Why does `Real` connect `Real` to `Ядро геометрии и узкой фазы Rapier (ColliderSet, NarrowPhase)`, `MultibodyJointSet`, `contact_with_coulomb_friction.rs`, `utils/mod.rs`, `IntegrationParameters`, `Шарниры, оси и моторы Rapier (GenericJoint)`, `Твёрдые тела, плавучесть и CCD в Rapier (RigidBody)`, `Пайплайн пространственных запросов и контроллер персонажа Rapier`, `scene.rs`, `ActiveLevelColliderInfo`, `Pose`, `scene.rs`, `Штифтово-пазовый шарнир Rapier (PinSlotJoint)`, `ActiveLevelColliderInfo`, `parallel_solver_constraints.rs`, `Корневой JNI-интерфейс нативной библиотеки Rapier (lib.rs)`, `Жёсткое соединение тел в Rapier (FixedJoint)`, `Нативное расширение кусков и апертур ABI 10 (ipl_ext.rs)`, `SdpMatrix3<Real>`, `Отладочный рендер физической сцены Rapier`, `Нативная симуляция верёвок Sable в Rapier (rope.rs)`, `Настройка частоты солвера и воксельных коллайдеров (voxel_collider.rs)`, `Пружинные соединения тел в Rapier (SpringJoint)`?**
+  _High betweenness centrality (0.078) - this node is a cross-community bridge._
 - **Should `ChunkedRenderDataMixin.java` be split into smaller, more focused modules?**
-  _Cohesion score 0.08901515151515152 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.14492753623188406 - nodes in this community are weakly interconnected._

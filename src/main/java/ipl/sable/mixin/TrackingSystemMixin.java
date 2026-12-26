@@ -13,7 +13,9 @@ import dev.ryanhcode.sable.sublevel.system.SubLevelTrackingSystem;
 import foundry.veil.api.network.VeilPacketManager;
 import io.netty.channel.local.LocalAddress;
 import ipl.sable.IplTimeline;
+import ipl.sable.duck.IplTrackingSystemControl;
 import ipl.sable.transit.IplAtlasStraddleSession;
+import ipl.sable.transit.IplGrabChain;
 import ipl.sable.transit.IplStraddlePoseMap;
 import ipl.sable.transit.IplStraddleSessionSync;
 import ipl.sable.transit.StraddleKey;
@@ -41,6 +43,7 @@ import qouteall.imm_ptl.core.network.PacketRedirection;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -81,11 +84,18 @@ import java.util.UUID;
  */
 @Pseudo
 @Mixin(value = SubLevelTrackingSystem.class, remap = false)
-public abstract class TrackingSystemMixin {
+public abstract class TrackingSystemMixin implements IplTrackingSystemControl {
 
     @Shadow @Final private ServerLevel level;
 
+    @Shadow @Final private List<SubLevel> additionQueue;
+
     @Shadow private int interpolationTick;
+
+    @Shadow
+    private boolean shouldLoad(Player player, Vector3dc entityPosition) {
+        throw new AssertionError();
+    }
 
     @Shadow
     private void sendFullSync(ServerPlayer player, ServerSubLevel subLevel, CustomPacketPayload extraPacket) {
@@ -114,6 +124,9 @@ public abstract class TrackingSystemMixin {
     @Unique
     private final Set<UUID> ipl$remoteViewers = new HashSet<>();
 
+    @Unique
+    private int ipl$lastTickedServerTick = Integer.MIN_VALUE;
+
     // ------------------------------------------------------------------------
     // Viewers, computed once at tick HEAD
     // ------------------------------------------------------------------------
@@ -138,6 +151,46 @@ public abstract class TrackingSystemMixin {
             Set<UUID> viewers = ipl$addChunkViewers(subLevel, null);
             viewers = ipl$addImageViewers(subLevel, viewers);
             if (viewers != null) ipl$viewersBySubLevel.put(subLevel.getUniqueId(), viewers);
+        }
+    }
+
+    @Inject(method = "tick", at = @At("TAIL"))
+    private void ipl$markTrackingTickCompleted(SubLevelContainer container, CallbackInfo ci) {
+        ipl$lastTickedServerTick = level.getServer().getTickCount();
+    }
+
+    @Override
+    public void ipl$flushMovedSubLevel(ServerSubLevel moved, Collection<UUID> priorTrackers) {
+        if (moved.isRemoved() || ipl$lastTickedServerTick != level.getServer().getTickCount()) return;
+        if (!additionQueue.remove(moved)) return;
+
+        int savedTick = interpolationTick;
+        interpolationTick = IplTimeline.stamp(level.getServer());
+        try {
+            Vector3dc pos = moved.logicalPose().position();
+            Set<UUID> targets = new HashSet<>();
+            for (ServerPlayer local : level.players()) {
+                if (shouldLoad(local, pos)) targets.add(local.getUUID());
+            }
+            Set<UUID> chunkViewers = ipl$addChunkViewers(moved, null);
+            if (chunkViewers != null) targets.addAll(chunkViewers);
+            targets.addAll(IplGrabChain.getDraggingPlayers(moved.getUniqueId()));
+            targets.addAll(priorTrackers);
+
+            Collection<UUID> tracking = moved.getTrackingPlayers();
+            for (UUID uuid : targets) {
+                ServerPlayer player = level.getServer().getPlayerList().getPlayer(uuid);
+                if (player == null) continue;
+                if (player.serverLevel() != level) ipl$remoteViewers.add(uuid);
+                tracking.add(uuid);
+                IplStraddleSessionSync.sendFrameTo(player, moved.getUniqueId());
+                PacketRedirection.withForceRedirect(level, () -> sendFullSync(player, moved, null));
+            }
+            moved.clearSplitFrom();
+            moved.lastNetworkedPose().set(moved.logicalPose());
+            moved.setLastNetworkedStopped(false);
+        } finally {
+            interpolationTick = savedTick;
         }
     }
 

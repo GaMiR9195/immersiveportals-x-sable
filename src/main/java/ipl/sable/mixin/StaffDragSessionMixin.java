@@ -186,12 +186,24 @@ public abstract class StaffDragSessionMixin implements IplStaffDragSessionContro
         // orientation and velocity have all crossed through the same isometry, so the
         // spring extension and its derivative are unchanged. The next ordinary CPS
         // physicsTick may then replace this joint at its usual point, exactly as stock does.
-        if (this.constraint == null || !this.constraint.isValid()) return;
         ServerSubLevelContainer container = SubLevelContainer.getContainer(this.subLevel.getLevel());
         if (container == null) return;
+        boolean reattached = false;
+        if (this.constraint == null || !this.constraint.isValid()) {
+            this.ipl$removeConstraint();
+            this.attachConstraint(container.physicsSystem());
+            reattached = true;
+        }
+        if (this.constraint == null || !this.constraint.isValid()) return;
         this.ipl$setMotorFrame(container.physicsSystem().getPipeline());
 
         SimPhysics config = SimConfigService.INSTANCE.server().physics;
+        if (reattached) {
+            for (ConstraintJointAxis axis : ConstraintJointAxis.ANGULAR) {
+                this.constraint.setMotor(axis, 0.0, config.physicsStaffAngularStiffness.getF(),
+                    config.physicsStaffAngularDamping.getF(), false, 0.0);
+            }
+        }
         this.constraint.setMotor(ConstraintJointAxis.LINEAR_X, this.localGoal.x,
             config.physicsStaffLinearStiffness.getF(), config.physicsStaffLinearDamping.getF(), false, 0.0);
         this.constraint.setMotor(ConstraintJointAxis.LINEAR_Y, this.localGoal.y,

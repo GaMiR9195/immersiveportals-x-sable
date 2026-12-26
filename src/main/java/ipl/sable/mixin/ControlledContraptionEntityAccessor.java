@@ -27,4 +27,10 @@ public interface ControlledContraptionEntityAccessor {
 
     @Accessor("prevAngle")
     void ipl$setPrevAngle(float prevAngle);
+
+    @Accessor("angleDelta")
+    float ipl$angleDelta();
+
+    @Accessor("angleDelta")
+    void ipl$setAngleDelta(float angleDelta);
 }

@@ -1,6 +1,7 @@
 package ipl.sable.mixin;
 
 import ipl.sable.IplLagProbe;
+import ipl.sable.IplMotionTrace;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import ipl.sable.IplPerfDiagnostics;
 import ipl.sable.transit.IplTransitController;
@@ -40,6 +41,7 @@ public abstract class ServerSubLevelContainerMixin {
         String probeDim = ((ServerSubLevelContainer) (Object) this).getLevel().dimension().location().getPath();
         long probeTransit = IplLagProbe.now();
         try {
+            IplMotionTrace.sample((ServerSubLevelContainer) (Object) this);
             ipl$tail();
         } finally {
             IplLagProbe.span(false, "container/transit:" + probeDim, probeTransit);

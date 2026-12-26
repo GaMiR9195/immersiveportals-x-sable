@@ -7,6 +7,7 @@ import dev.ryanhcode.sable.platform.SableAssemblyPlatform;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.plot.PlotChunkHolder;
 import dev.ryanhcode.sable.sublevel.plot.ServerLevelPlot;
+import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
 import ipl.sable.compat.IplCreateKinetics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -205,6 +206,8 @@ public final class IplTransitOps {
         // Plot translation from source to destination (the same for every chunk).
         int shiftX = 0;
         int shiftZ = 0;
+        boolean prevInStep = SubLevelPhysicsSystem.IN_PHYSICS_STEP;
+        SubLevelPhysicsSystem.IN_PHYSICS_STEP = true;
         SableAssemblyPlatform.INSTANCE.setIgnoreOnPlace(dstLevel, true);
         try {
             for (PlotChunkHolder srcHolder : src.getLoadedChunks()) {
@@ -295,9 +298,15 @@ public final class IplTransitOps {
                                 // (registering actors / lift-providers / reaction wheels),
                                 // so we do NOT call onBlockChange ourselves here.
                                 if (beTag != null) {
+                                    if (IplContraptions.CREATE) {
+                                        IplCreateKinetics.prepareTransferredTag(beTag, shiftX, shiftZ);
+                                    }
                                     BlockEntity dstBE = dstChunk.getBlockEntity(dstWorldPos);
                                     if (dstBE != null) {
                                         dstBE.loadWithComponents(beTag, dstLevel.registryAccess());
+                                        if (srcBE != null && IplContraptions.CREATE) {
+                                            IplCreateKinetics.copyTransientState(srcBE, dstBE, beTag);
+                                        }
                                     }
                                 }
                             }
@@ -306,6 +315,7 @@ public final class IplTransitOps {
                 }
             }
         } finally {
+            SubLevelPhysicsSystem.IN_PHYSICS_STEP = prevInStep;
             // Always re-enable onPlace, even if a setBlockState above threw.
             // Leaving captureBlockSnapshots=true on the dest level would
             // silently swallow onPlace/neighbour updates for ALL future block

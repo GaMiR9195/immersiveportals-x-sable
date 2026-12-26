@@ -65,6 +65,7 @@ public final class IplTransitController {
         IplShipNetherPortal.clearPending();
         IplRopeRouting.clearAll();
         IplLinks.clearAll();
+        IplAtmosphereGradient.clearAll();
         IplFusedStep.onServerStopping();
         IplTimeline.reset();
         lastServerTick = Integer.MIN_VALUE;
@@ -78,6 +79,7 @@ public final class IplTransitController {
         IplLagProbe.serverTick(tick);
         transitTick++;
         IplPieceTracker.retainLive(server, id -> shipAlive(server, id));
+        IplAtmosphereGradient.retainLive(id -> shipAlive(server, id));
         for (StraddleKey key : IplAtlasStraddleSession.sessionKeys()) {
             if (!IplAtlasStraddleSession.hasSessionKey(key)) continue;
             Portal portal = IplAtlasStraddleSession.sessionPortal(key);

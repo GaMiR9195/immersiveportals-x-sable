@@ -8,7 +8,10 @@ import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.companion.math.Pose3d;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
+import ipl.sable.IplLagProbe;
+import ipl.sable.IplMotionTrace;
 import ipl.sable.atlas.IplFusedStep;
+import ipl.sable.duck.IplTrackingSystemControl;
 import ipl.sable.mixin.MergedMassTrackerAccessor;
 import ipl.sable.mixin.SubLevelAccessor;
 import ipl.sable.mixin.SubLevelContainerAccessor;
@@ -94,6 +97,7 @@ public final class IplShipFlip {
         ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
         PhysicsPipeline pipeline = container.physicsSystem().getPipeline();
         UUID uuid = ship.getUniqueId();
+        Vector3d preFlipCenter = new Vector3d(ship.logicalPose().position());
         Pose3d mappedPrevious = IplStraddlePoseMap.StraddleMapping.of(portal).mapPose(ship.lastPose());
         Pose3d mappedPose = IplTransitOps.computeMappedPose(new Pose3d(ship.logicalPose()), portal);
         Vector3d linear = pipeline.getLinearVelocity(ship, new Vector3d());
@@ -115,6 +119,7 @@ public final class IplShipFlip {
         ship.latestLinearVelocity.set(mappedLatestLin.x, mappedLatestLin.y, mappedLatestLin.z);
         ship.latestAngularVelocity.set(mappedLatestAng.x, mappedLatestAng.y, mappedLatestAng.z);
         endSessions(server, uuid, "flip");
+        IplAtmosphereGradient.onBodyFlipped(uuid, level, level, IplStraddlePoseMap.StraddleMapping.of(portal), preFlipCenter);
         IplStraddleSessionSync.advanceFrame(uuid, portal);
         ship.updateBoundingBox();
         List<UUID> group = crossingGroup != null ? crossingGroup : new ArrayList<>(1);
@@ -180,12 +185,18 @@ public final class IplShipFlip {
         // Frame boundary on the shared timeline, as for a same-dimension handoff: this tick's
         // snapshot (the pose that completed the crossing) is still the old frame.
         int firstDestinationTick = sourceContainer.trackingSystem().getInterpolationTick();
+        IplLagProbe.forceReport(false, 6);
+        IplLagProbe.count(false, "move:" + sourceLevel.dimension().location().getPath()
+            + "->" + destination.dimension().location().getPath(), 1);
+        long probe = IplLagProbe.now();
         endSessions(server, uuid, "move");
         IplStraddleSessionSync.advanceFrame(uuid, portal);
         // The ghost bridge must reach clients BEFORE Sable's stop-tracking packet.
         sendMove(server, ship, sourceLevel, destination, portal, pose, firstDestinationTick);
         teleportRiders(ship, sourceLevel, destination, portal, movedRiders);
+        probe = lap("move/announce", probe);
 
+        List<UUID> priorTrackers = List.copyOf(ship.getTrackingPlayers());
         ServerSubLevel moved;
         try {
             moved = (ServerSubLevel) destContainer.allocateSubLevel(uuid, slot[0], slot[1], start);
@@ -193,13 +204,16 @@ public final class IplShipFlip {
             LOG.error("[IPL-MOVE] allocation in {} failed for {}", destination.dimension().location(), uuid, e);
             return null;
         }
+        probe = lap("move/allocate", probe);
         try {
             ((SubLevelAccessor) moved).ipl$getPreviousPose().set(previous);
             if (ship.getName() != null) moved.setName(ship.getName());
             if (ship.getUserDataTag() != null) moved.setUserDataTag(ship.getUserDataTag().copy());
             applyMassBaseline(moved, srcComSnapshot, srcMassSnapshot, srcInertiaSnapshot, slotDeltaX, slotDeltaZ);
             IplTransitOps.copyPlotBlocks(ship.getPlot(), moved.getPlot(), sourceLevel, destination);
+            probe = lap("move/blocks", probe);
             var preparedTransit = IplPlotEntityTransit.moveToPlot(ship, moved, sourceLevel, destination);
+            probe = lap("move/entities", probe);
 
             // Re-anchor pose and merged mass baseline now that both hull blocks and contraptions
             // are on the destination plot, undoing any hull-only COM drift during block placement.
@@ -215,7 +229,9 @@ public final class IplShipFlip {
                 destPipeline.onStatsChanged(moved);
             }
 
+            probe = lap("move/reanchor", probe);
             IplPlotEntityTransit.activatePhysics(preparedTransit, moved, destination);
+            probe = lap("move/activate", probe);
             destPipeline.resetVelocity(moved);
             if (mappedLin.lengthSqr() > 1e-12 || mappedAng.lengthSqr() > 1e-12) {
                 destPipeline.addLinearAndAngularVelocity(moved,
@@ -225,9 +241,17 @@ public final class IplShipFlip {
             moved.latestLinearVelocity.set(mappedLatestLin.x, mappedLatestLin.y, mappedLatestLin.z);
             moved.latestAngularVelocity.set(mappedLatestAng.x, mappedLatestAng.y, mappedLatestAng.z);
             moved.updateBoundingBox();
+            if (IplFusedStep.hasCompletedLevelTick(destination)) {
+                IplPlotEntityTransit.catchUpMissedLevelTick(preparedTransit, moved, destination);
+            }
+            probe = lap("move/catch-up", probe);
             // Staff joints on the source body go while it is still valid; the sessions stay.
             IplGrabChain.beforeCrossMove(ship);
+            Vector3d preMoveCenter = new Vector3d(ship.logicalPose().position());
             sourceContainer.removeSubLevel(ship, SubLevelRemovalReason.REMOVED);
+            IplAtmosphereGradient.onBodyFlipped(uuid, sourceLevel, destination,
+                IplStraddlePoseMap.StraddleMapping.of(portal), preMoveCenter);
+            probe = lap("move/remove-source", probe);
         } catch (RuntimeException e) {
             LOG.error("[IPL-MOVE] move of {} failed; rolling back the copy", uuid, e);
             try {
@@ -243,9 +267,20 @@ public final class IplShipFlip {
         } catch (RuntimeException e) {
             LOG.error("[IPL-MOVE] staff sessions of {} could not follow the move", uuid, e);
         }
+        // A destination that already tracked this tick would hold the successor back a whole tick.
+        probe = lap("move/staff", probe);
+        ((IplTrackingSystemControl) destContainer.trackingSystem()).ipl$flushMovedSubLevel(moved, priorTrackers);
+        lap("move/sync", probe);
+        IplMotionTrace.onMoved(moved, destContainer, linear, angular);
         LOG.debug("[IPL-MOVE] {} moved {} -> {}", uuid, sourceLevel.dimension().location(),
             destination.dimension().location());
         return moved;
+    }
+
+    /** IplLagProbe (temporary): closes span {@code name} and starts the next one. */
+    private static long lap(String name, long start) {
+        IplLagProbe.span(false, name, start);
+        return IplLagProbe.now();
     }
 
     /** Same global plot slot in the destination grid, when it is free. */

@@ -81,8 +81,9 @@ public final class IplFlywheelFallback {
     /** How long a handed block entity must stay unwanted before it goes back to Flywheel. */
     private static final long RELEASE_NANOS = 750_000_000L;
 
-    /** Environments collapsed in the current pass. Render thread only. */
-    private static final Set<Object> HIDDEN = Collections.newSetFromMap(new IdentityHashMap<>());
+    /** Environments collapsed across active client levels. Read by Flywheel flush threads. */
+    private static final Set<Object> HIDDEN = ConcurrentHashMap.newKeySet();
+    private static final Map<ClientLevel, Set<Object>> HIDDEN_BY_LEVEL = new WeakHashMap<>();
     /** Block entities Flywheel must not visualize now. Read from any thread (Flywheel queues anywhere). */
     private static final Set<BlockEntity> VETOED = ConcurrentHashMap.newKeySet();
     /** Given back and not yet found in Flywheel's record: their renderers keep drawing them. */
@@ -147,42 +148,55 @@ public final class IplFlywheelFallback {
         return false;
     }
 
-    /** Reconciles contraption hand-overs BEFORE Flywheel drains its entity add/remove queues in {@code beginFrame}. */
+    /**
+     * Reconciles block-entity and contraption hand-overs on the render thread BEFORE Flywheel
+     * builds its frame plan and drains add/remove queues for {@code rawLevel}. Using the frame
+     * context's own {@code rawLevel} avoids racing {@code Minecraft.level} swaps during background
+     * portal passes and prevents 1-frame Flywheel + BER double draws.
+     */
     public static void beginVisualizationFrame(@Nullable net.minecraft.world.level.Level rawLevel) {
         if (!(rawLevel instanceof ClientLevel level) || !BackendManager.isBackendOn()) return;
         VisualizationManagerImpl manager = VisualizationManagerImpl.get(level);
         if (manager == null) return;
-        reconcileEntities(level, manager.entities(), IplContraptionRender.wantedByRenderer(level));
-    }
 
-    /** HEAD {@code EnvironmentStorage.flush()}: the current level's Flywheel draws a frame (its plan is synced). */
-    public static void beginEnvironmentFlush() {
-        HIDDEN.clear();
-        ClientLevel level = Minecraft.getInstance().level;
-        VisualizationManagerImpl manager = VisualizationManagerImpl.get(level);
-        if (manager == null) return;
+        Set<Object> levelHidden = Collections.newSetFromMap(new IdentityHashMap<>());
         VisualManager<BlockEntity> visuals = manager.blockEntities();
         BlockEntityStorage storage = storage(visuals);
         Set<BlockEntity> wanted = Collections.newSetFromMap(new IdentityHashMap<>());
-        collectBodies(level, storage, wanted);
+        collectBodies(level, storage, wanted, levelHidden);
         for (BlockEntity be : IplPortalModels.candidates(level)) {
             if (Sable.HELPER.getContainingClient(be) == null && IplPortalModels.isNearOpening(be)) wanted.add(be);
         }
         reconcile(level, visuals, record(storage), wanted);
+
         Set<Entity> wantedEntities = IplContraptionRender.wantedByRenderer(level);
         reconcileEntities(level, manager.entities(), wantedEntities);
-        hideHandedContraptionEmbeddings(level, wantedEntities);
+        collectHiddenContraptionEmbeddings(level, wantedEntities, levelHidden);
+        replaceHiddenForLevel(level, levelHidden);
     }
 
-    private static void hideHandedContraptionEmbeddings(ClientLevel level, Set<Entity> wantedEntities) {
+    /** Kept as an EnvironmentStorage hook entrypoint; per-level hidden sets are prepared in {@link #beginVisualizationFrame}. */
+    public static void beginEnvironmentFlush() {}
+
+    private static void replaceHiddenForLevel(ClientLevel level, Set<Object> next) {
+        Set<Object> previous = HIDDEN_BY_LEVEL.put(level, next);
+        if (previous != null) {
+            for (Object env : previous) {
+                if (!next.contains(env)) HIDDEN.remove(env);
+            }
+        }
+        HIDDEN.addAll(next);
+    }
+
+    private static void collectHiddenContraptionEmbeddings(ClientLevel level, Set<Entity> wantedEntities, Set<Object> levelHidden) {
         for (Entity entity : wantedEntities) {
             Object emb = IplContraptionRenderPoses.embeddingOf(entity);
-            if (emb != null) HIDDEN.add(emb);
+            if (emb != null) levelHidden.add(emb);
         }
         for (Entity entity : VETOED_ENTITIES) {
             if (entity.level() != level) continue;
             Object emb = IplContraptionRenderPoses.embeddingOf(entity);
-            if (emb != null) HIDDEN.add(emb);
+            if (emb != null) levelHidden.add(emb);
         }
     }
 
@@ -232,7 +246,7 @@ public final class IplFlywheelFallback {
     }
 
     /** Block entities of the level's bodies that their renderers must draw. */
-    private static void collectBodies(ClientLevel level, BlockEntityStorage storage, Set<BlockEntity> wanted) {
+    private static void collectBodies(ClientLevel level, BlockEntityStorage storage, Set<BlockEntity> wanted, Set<Object> levelHidden) {
         if (!(SubLevelContainer.getContainer(level) instanceof ClientSubLevelContainer container)) return;
         // Flywheel's BE storage carries Sable's extension (its compat mixin).
         BlockEntityStorageExtension embeddings = (BlockEntityStorageExtension) storage;
@@ -240,7 +254,7 @@ public final class IplFlywheelFallback {
         for (ClientSubLevel sub : container.getAllSubLevels()) {
             SubLevelEmbedding info = embeddings.sable$getEmbeddingInfo(sub);
             if (IplParentDimSync.isSuppressedSuccessor(sub)) {
-                if (info != null) HIDDEN.add(info.embedding());
+                if (info != null) levelHidden.add(info.embedding());
                 continue;
             }
             IplPieceRender.Frame frame = IplPieceRender.frameFor(sub);
@@ -374,11 +388,17 @@ public final class IplFlywheelFallback {
         return false;
     }
 
-    /** Whether Flywheel draws the visual parts of {@code be} (its level is served and it is not handed). */
+    /** Whether Flywheel draws the visual parts of {@code be} (its level is served, not handed, and present in storage). */
     public static boolean flywheelDraws(BlockEntity be) {
-        return BackendManager.isBackendOn()
-            && be.getLevel() instanceof ClientLevel
-            && VisualizationHelper.canVisualize(be)
-            && !isHanded(be);
+        if (!BackendManager.isBackendOn() || isHanded(be) || !VisualizationHelper.canVisualize(be)) return false;
+        if (!(be.getLevel() instanceof ClientLevel level)) return false;
+        VisualizationManagerImpl manager = VisualizationManagerImpl.get(level);
+        if (manager == null) return false;
+        VisualManager<BlockEntity> visuals = manager.blockEntities();
+        if (record(storage(visuals)).containsKey(be)) return true;
+        if (!be.isRemoved()) {
+            visuals.queueAdd(be);
+        }
+        return false;
     }
 }

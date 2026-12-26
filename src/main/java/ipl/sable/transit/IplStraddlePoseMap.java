@@ -83,17 +83,37 @@ public final class IplStraddlePoseMap {
             return dest.add(local);
         }
 
+        public Vector3d mapPoint(org.joml.Vector3dc p, Vector3d out) {
+            out.set(p.x() - origin.x, p.y() - origin.y, p.z() - origin.z);
+            rot.transform(out);
+            return out.add(dest.x, dest.y, dest.z);
+        }
+
         public Vec3 unmapPoint(Vec3 p) {
             Vec3 local = rotate(inv, p.subtract(dest));
             return origin.add(local);
+        }
+
+        public Vector3d unmapPoint(org.joml.Vector3dc p, Vector3d out) {
+            out.set(p.x() - dest.x, p.y() - dest.y, p.z() - dest.z);
+            inv.transform(out);
+            return out.add(origin.x, origin.y, origin.z);
         }
 
         public Vec3 mapVec(Vec3 v) {
             return rotate(rot, v);
         }
 
+        public Vector3d mapVec(org.joml.Vector3dc v, Vector3d out) {
+            return rot.transform(v, out);
+        }
+
         public Vec3 unmapVec(Vec3 v) {
             return rotate(inv, v);
+        }
+
+        public Vector3d unmapVec(org.joml.Vector3dc v, Vector3d out) {
+            return inv.transform(v, out);
         }
 
         public Quaterniond mapQuat(Quaterniondc q) {

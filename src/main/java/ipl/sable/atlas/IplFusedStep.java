@@ -52,12 +52,25 @@ public final class IplFusedStep {
     private static int fusedTick = Integer.MIN_VALUE;
     private static boolean loggedPauseSkew;
     private static boolean loggedSubstepSkew;
+    private static final java.util.Map<ServerLevel, Integer> completedLevelTicks = new java.util.WeakHashMap<>();
 
     private IplFusedStep() {}
 
     /** Tick counts restart with every server (singleplayer worlds share the JVM). */
     public static void onServerStopping() {
         fusedTick = Integer.MIN_VALUE;
+        completedLevelTicks.clear();
+    }
+
+    /** Records that {@code level} finished ticking its entities and block entities for the current server tick. */
+    public static void markLevelTickCompleted(ServerLevel level) {
+        completedLevelTicks.put(level, level.getServer().getTickCount());
+    }
+
+    /** Whether {@code level} already finished ticking its entities and block entities in the current server tick. */
+    public static boolean hasCompletedLevelTick(ServerLevel level) {
+        Integer done = completedLevelTicks.get(level);
+        return done != null && done == level.getServer().getTickCount();
     }
 
     /** All dimensions share one native world: IPSable's natives are loaded. */

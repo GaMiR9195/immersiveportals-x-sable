@@ -1,5 +1,6 @@
 package ipl.sable.render;
 
+import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.simibubi.create.api.behaviour.movement.MovementBehaviour;
@@ -15,12 +16,17 @@ import com.simibubi.create.foundation.virtualWorld.VirtualRenderWorld;
 import dev.engine_room.flywheel.lib.transform.TransformStack;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
 import ipl.sable.transit.IplContraptionShape;
+import ipl.sable.transit.IplContraptions;
 import ipl.sable.transit.IplPieceMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.createmod.catnip.animation.AnimationTickHolder;
+import net.createmod.catnip.render.MutableTemplateMesh;
+import net.createmod.catnip.render.ShadeSeparatingSuperByteBuffer;
 import net.createmod.catnip.render.ShadedBlockSbbBuilder;
 import net.createmod.catnip.render.SuperByteBuffer;
+import net.createmod.catnip.render.TemplateMesh;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -36,6 +42,7 @@ import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.neoforged.neoforge.client.ChunkRenderTypeSet;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import org.apache.commons.lang3.tuple.Pair;
 import org.jetbrains.annotations.Nullable;
@@ -53,16 +60,10 @@ import java.util.WeakHashMap;
 /**
  * Per-piece block, block-entity, and actor renderer for Create contraptions crossing portals.
  *
- * <p>Mirrors {@link IplPieceRender}'s sub-level section strategy:
- * <ul>
- *   <li>Blocks wholly owned by piece {@code node} are drawn without clip planes, so parts that pass
- *       around a freestanding portal frame are never sliced by an infinite plane.</li>
- *   <li>Blocks inside the split zone of an aperture edge touching {@code node} are drawn clipped to
- *       that edge's half-space via {@link IplPieceClip}, while preserving the
- *       {@link FrontClipping#isPassOpening} / {@link FrontClipping#withoutPassClip} shader hole fix.</li>
- *   <li>{@link SuperByteBuffer}s are cached per contraption and block-membership bitset so spinning
- *       contraptions reuse their tessellated buffers whenever piece membership is unchanged.</li>
- * </ul>
+ * <p>Pre-tessellates each contraption block once per {@code structureVersion} into reusable
+ * {@link TemplateMesh} slices, so rotating contraptions whose piece membership changes from frame
+ * to frame assemble subset {@link SuperByteBuffer}s via fast array copies without re-running block
+ * model tessellation or ambient occlusion on the render thread.
  */
 public final class IplContraptionPieceRenderer {
 
@@ -80,11 +81,15 @@ public final class IplContraptionPieceRenderer {
         MultiBufferSource.BufferSource source
     ) {}
 
+    private record BlockSlice(TemplateMesh mesh, int[] shadeSwaps) {}
+
     private record BucketBuffers(BitSet mask, Map<RenderType, SuperByteBuffer> layers) {}
 
     private static final class PieceMeshCache {
         int structureVersion = Integer.MIN_VALUE;
         int blockCount = -1;
+        boolean slicesBaked;
+        BlockSlice[] @Nullable [] slicesByLayer;
         final Object2IntOpenHashMap<BlockPos> blockIndex = new Object2IntOpenHashMap<>();
         final Int2ObjectOpenHashMap<BucketBuffers> wholeByNode = new Int2ObjectOpenHashMap<>();
         final Int2ObjectOpenHashMap<BucketBuffers> splitByEdge = new Int2ObjectOpenHashMap<>();
@@ -97,6 +102,8 @@ public final class IplContraptionPieceRenderer {
             if (structureVersion == currentVersion && blockCount == shape.blocks.length) return;
             structureVersion = currentVersion;
             blockCount = shape.blocks.length;
+            slicesBaked = false;
+            slicesByLayer = null;
             blockIndex.clear();
             wholeByNode.clear();
             splitByEdge.clear();
@@ -104,13 +111,39 @@ public final class IplContraptionPieceRenderer {
                 blockIndex.put(shape.blocks[i], i);
             }
         }
+
+        BlockSlice[][] ensureSlices(IplContraptionShape shape, ClientContraption clientContraption,
+                                    VirtualRenderWorld renderWorld) {
+            if (slicesBaked && slicesByLayer != null) {
+                return slicesByLayer;
+            }
+            BlockSlice[][] baked = bakeAllBlockSlices(shape, clientContraption.getRenderedBlocks(), renderWorld);
+            slicesByLayer = baked;
+            slicesBaked = true;
+            return baked;
+        }
     }
 
     @SuppressWarnings("removal")
+    private static final class SliceBuilder extends ShadedBlockSbbBuilder {
+        @Nullable
+        BlockSlice buildSlice() {
+            MeshData meshData = this.bufferBuilder.build();
+            if (meshData == null) return null;
+            TemplateMesh mesh;
+            try (meshData) {
+                mesh = new MutableTemplateMesh(meshData).toImmutable();
+            }
+            if (mesh.isEmpty()) return null;
+            return new BlockSlice(mesh, this.shadeSwapVertices.toIntArray());
+        }
+    }
+
     private static final class BuildScratch {
         final PoseStack poseStack = new PoseStack();
         final RandomSource random = RandomSource.createNewThreadLocalInstance();
-        final ShadedBlockSbbBuilder sbbBuilder = ShadedBlockSbbBuilder.create();
+        final SliceBuilder sliceBuilder = new SliceBuilder();
+        final IntArrayList swapScratch = new IntArrayList();
     }
 
     private static final ThreadLocal<ArmedPiece> ARMED = new ThreadLocal<>();
@@ -119,12 +152,17 @@ public final class IplContraptionPieceRenderer {
 
     private IplContraptionPieceRenderer() {}
 
-    /** Pre-builds the client virtual world and lighting of a contraption copy before ghost hand-over. */
+    /** Pre-builds the client virtual world, lighting, and per-block mesh slices before ghost hand-over. */
     public static void warmClientContraption(Entity entity) {
         if (!(entity instanceof AbstractContraptionEntity c)) return;
         Contraption contraption = c.getContraption();
-        if (contraption != null) {
-            contraption.getOrCreateClientContraptionLazy();
+        if (contraption == null) return;
+        ClientContraption clientContraption = contraption.getOrCreateClientContraptionLazy();
+        IplContraptionShape shape = IplContraptions.shape(entity, 1.0f);
+        if (shape != null) {
+            PieceMeshCache cache = CACHES.computeIfAbsent(contraption, ignored -> new PieceMeshCache());
+            cache.ensureIndex(shape, clientContraption.structureVersion());
+            cache.ensureSlices(shape, clientContraption, clientContraption.getRenderLevel());
         }
     }
 
@@ -194,7 +232,7 @@ public final class IplContraptionPieceRenderer {
                         drawBuffer(sbb, level, poseStack, matrices, armed.source(), layer);
                     }
                 } else {
-                    BucketBuffers bucket = getOrBuildBucket(cache.wholeByNode, node, wholeBlocks, shape,
+                    BucketBuffers bucket = getOrBuildBucket(cache, cache.wholeByNode, node, wholeBlocks, shape,
                         clientContraption, renderWorld);
                     drawBucket(bucket, level, poseStack, matrices, armed.source());
                 }
@@ -227,11 +265,9 @@ public final class IplContraptionPieceRenderer {
 
                 BucketBuffers splitBucket = splitBlocks.isEmpty()
                     ? null
-                    : getOrBuildBucket(cache.splitByEdge, k, splitBlocks, shape, clientContraption, renderWorld);
+                    : getOrBuildBucket(cache, cache.splitByEdge, k, splitBlocks, shape, clientContraption, renderWorld);
 
                 Plane keepPlane = IplPieceRender.keepPlane(edge, node, armed.drawPose());
-                // Preserve shader hole fix: when rendering out of this pass's portal opening, draw
-                // split geometry whole without pass clipping so TAA/Iris stencil pullback leaves no slit.
                 boolean suppressPassClip = FrontClipping.isPassOpening(keepPlane);
 
                 MultiBufferSource.BufferSource source = armed.source();
@@ -284,19 +320,20 @@ public final class IplContraptionPieceRenderer {
         matrices.getLight().identity();
     }
 
-    private static BucketBuffers getOrBuildBucket(Int2ObjectOpenHashMap<BucketBuffers> map, int key, BitSet mask,
-                                                  IplContraptionShape shape, ClientContraption clientContraption,
-                                                  VirtualRenderWorld renderWorld) {
+    private static BucketBuffers getOrBuildBucket(PieceMeshCache cache, Int2ObjectOpenHashMap<BucketBuffers> map,
+                                                  int key, BitSet mask, IplContraptionShape shape,
+                                                  ClientContraption clientContraption, VirtualRenderWorld renderWorld) {
         BucketBuffers existing = map.get(key);
         if (existing != null && existing.mask().equals(mask)) {
             return existing;
         }
+        BlockSlice[][] slicesByLayer = cache.ensureSlices(shape, clientContraption, renderWorld);
         Map<RenderType, SuperByteBuffer> layers = new IdentityHashMap<>(CHUNK_LAYERS.size());
-        RenderedBlocks rendered = clientContraption.getRenderedBlocks();
-        for (RenderType layer : CHUNK_LAYERS) {
-            SuperByteBuffer sbb = buildSubsetBuffer(shape, mask, rendered, renderWorld, layer);
-            if (!sbb.isEmpty()) {
-                layers.put(layer, sbb);
+        BuildScratch scratch = SCRATCH.get();
+        for (int layerIdx = 0; layerIdx < CHUNK_LAYERS.size(); layerIdx++) {
+            SuperByteBuffer sbb = assembleSubsetFromSlices(slicesByLayer[layerIdx], mask, scratch.swapScratch);
+            if (sbb != null && !sbb.isEmpty()) {
+                layers.put(CHUNK_LAYERS.get(layerIdx), sbb);
             }
         }
         BucketBuffers built = new BucketBuffers((BitSet) mask.clone(), layers);
@@ -304,19 +341,23 @@ public final class IplContraptionPieceRenderer {
         return built;
     }
 
-    @SuppressWarnings("removal")
-    private static SuperByteBuffer buildSubsetBuffer(IplContraptionShape shape, BitSet mask, RenderedBlocks blocks,
-                                                     VirtualRenderWorld renderWorld, RenderType layer) {
+    private static BlockSlice[][] bakeAllBlockSlices(IplContraptionShape shape, RenderedBlocks blocks,
+                                                     VirtualRenderWorld renderWorld) {
+        int layerCount = CHUNK_LAYERS.size();
+        int blockCount = shape.blocks.length;
+        BlockSlice[][] out = new BlockSlice[layerCount][blockCount];
+        if (blockCount == 0) return out;
+
         BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
         ModelBlockRenderer renderer = dispatcher.getModelRenderer();
         BuildScratch scratch = SCRATCH.get();
         PoseStack poseStack = scratch.poseStack;
         RandomSource random = scratch.random;
-        ShadedBlockSbbBuilder builder = scratch.sbbBuilder;
-        builder.begin();
+        SliceBuilder builder = scratch.sliceBuilder;
+
         ModelBlockRenderer.enableCaching();
         try {
-            for (int i = mask.nextSetBit(0); i >= 0; i = mask.nextSetBit(i + 1)) {
+            for (int i = 0; i < blockCount; i++) {
                 BlockPos pos = shape.blocks[i];
                 BlockState state = blocks.lookup().apply(pos);
                 if (state.getRenderShape() != RenderShape.MODEL) continue;
@@ -324,18 +365,72 @@ public final class IplContraptionPieceRenderer {
                 ModelData modelData = model.getModelData(renderWorld, pos, state, renderWorld.getModelData(pos));
                 long seed = state.getSeed(pos);
                 random.setSeed(seed);
-                if (model.getRenderTypes(state, random, modelData).contains(layer)) {
-                    poseStack.pushPose();
-                    poseStack.translate(pos.getX(), pos.getY(), pos.getZ());
-                    renderer.tesselateBlock(renderWorld, model, state, pos, poseStack, builder, true,
-                        random, seed, OverlayTexture.NO_OVERLAY, modelData, layer);
+                ChunkRenderTypeSet blockLayers = model.getRenderTypes(state, random, modelData);
+                if (blockLayers.isEmpty()) continue;
+
+                poseStack.pushPose();
+                poseStack.translate(pos.getX(), pos.getY(), pos.getZ());
+                try {
+                    for (int layerIdx = 0; layerIdx < layerCount; layerIdx++) {
+                        RenderType layer = CHUNK_LAYERS.get(layerIdx);
+                        if (!blockLayers.contains(layer)) continue;
+                        builder.begin();
+                        random.setSeed(seed);
+                        renderer.tesselateBlock(renderWorld, model, state, pos, poseStack, builder, true,
+                            random, seed, OverlayTexture.NO_OVERLAY, modelData, layer);
+                        out[layerIdx][i] = builder.buildSlice();
+                    }
+                } finally {
                     poseStack.popPose();
                 }
             }
         } finally {
             ModelBlockRenderer.clearCache();
         }
-        return builder.end();
+        return out;
+    }
+
+    @Nullable
+    private static SuperByteBuffer assembleSubsetFromSlices(BlockSlice[] layerSlices, BitSet mask,
+                                                            IntArrayList swapScratch) {
+        int totalVertices = 0;
+        for (int i = mask.nextSetBit(0); i >= 0 && i < layerSlices.length; i = mask.nextSetBit(i + 1)) {
+            BlockSlice slice = layerSlices[i];
+            if (slice != null) {
+                totalVertices += slice.mesh().vertexCount();
+            }
+        }
+        if (totalVertices == 0) return null;
+
+        MutableTemplateMesh combined = new MutableTemplateMesh(totalVertices);
+        swapScratch.clear();
+        boolean runningShade = true;
+        int vertexBase = 0;
+
+        for (int i = mask.nextSetBit(0); i >= 0 && i < layerSlices.length; i = mask.nextSetBit(i + 1)) {
+            BlockSlice slice = layerSlices[i];
+            if (slice == null) continue;
+
+            combined.copyFrom(vertexBase, slice.mesh());
+            int[] swaps = slice.shadeSwaps();
+            int startIdx = 0;
+            if (!runningShade) {
+                if (swaps.length > 0 && swaps[0] == 0) {
+                    // Running shade is already false and this slice begins by flipping from true to false: cancel both.
+                    startIdx = 1;
+                } else {
+                    // Restore running shade to true before this slice's shaded first vertex.
+                    swapScratch.add(vertexBase);
+                }
+            }
+            for (int s = startIdx; s < swaps.length; s++) {
+                swapScratch.add(vertexBase + swaps[s]);
+            }
+            runningShade = (swaps.length & 1) == 0;
+            vertexBase += slice.mesh().vertexCount();
+        }
+
+        return new ShadeSeparatingSuperByteBuffer(combined.toImmutable(), swapScratch.toIntArray());
     }
 
     private static void drawBucket(BucketBuffers bucket, Level level, PoseStack poseStack,

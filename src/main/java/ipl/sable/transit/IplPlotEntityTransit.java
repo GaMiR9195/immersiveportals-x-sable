@@ -50,7 +50,11 @@ import java.util.UUID;
 final class IplPlotEntityTransit {
     private static final Logger LOG = LoggerFactory.getLogger("ipl-sable-flip");
 
-    record PreparedTransit(List<KinematicContraption> pipelineQueue, List<Entity> fallbackQueue) {}
+    record PreparedTransit(
+        List<KinematicContraption> pipelineQueue,
+        List<Entity> fallbackQueue,
+        List<Entity> spawnedRoots
+    ) {}
 
     private record EntityTree(
         Entity original,
@@ -78,6 +82,7 @@ final class IplPlotEntityTransit {
         Set<UUID> visited = new HashSet<>();
         List<KinematicContraption> pipelineQueue = new ArrayList<>(2);
         List<Entity> fallbackQueue = new ArrayList<>(0);
+        List<Entity> spawnedRoots = new ArrayList<>(2);
 
         for (PlotChunkHolder holder : new ArrayList<>(srcPlot.getLoadedChunks())) {
             ChunkPos srcChunk = holder.getChunk().getPos();
@@ -92,10 +97,11 @@ final class IplPlotEntityTransit {
                     || Sable.HELPER.getContaining(entity) != source) {
                     continue;
                 }
-                moveRoot(entity, dx, dz, source, target, to, pipelineQueue, fallbackQueue);
+                Entity spawned = moveRoot(entity, dx, dz, source, target, to, pipelineQueue, fallbackQueue);
+                if (spawned != null) spawnedRoots.add(spawned);
             }
         }
-        return new PreparedTransit(pipelineQueue, fallbackQueue);
+        return new PreparedTransit(pipelineQueue, fallbackQueue, spawnedRoots);
     }
 
     static void activatePhysics(PreparedTransit transit, ServerSubLevel target, ServerLevel to) {
@@ -124,17 +130,53 @@ final class IplPlotEntityTransit {
         }
     }
 
-    private static void moveRoot(Entity root, int dx, int dz, ServerSubLevel source, ServerSubLevel target,
-                                 ServerLevel to, List<KinematicContraption> pipelineQueue, List<Entity> fallbackQueue) {
+    /**
+     * When a body flips into a destination dimension that already completed its {@code ServerLevel.tick}
+     * in the current server tick (for example Nether -> Overworld), neither the source nor destination
+     * level would tick the relocated plot entities and block entities this tick. Run their single tick
+     * in vanilla order (entities, then block entities) so contraption angles and kinetic controllers
+     * advance continuously without a 1-tick freeze or sub-tick COM snapback.
+     */
+    @SuppressWarnings("unchecked")
+    static void catchUpMissedLevelTick(PreparedTransit transit, ServerSubLevel target, ServerLevel to) {
+        for (Entity root : transit.spawnedRoots()) {
+            if (root.isRemoved() || root.getVehicle() != null) continue;
+            try {
+                to.tickNonPassenger(root);
+            } catch (RuntimeException e) {
+                LOG.warn("[IPL-MOVE] catch-up entity tick failed for {}", root, e);
+            }
+        }
+        for (PlotChunkHolder holder : target.getPlot().getLoadedChunks()) {
+            var chunk = holder.getChunk();
+            if (chunk == null) continue;
+            for (var be : new ArrayList<>(chunk.getBlockEntities().values())) {
+                if (be.isRemoved() || !be.hasLevel()) continue;
+                var state = be.getBlockState();
+                var ticker = (net.minecraft.world.level.block.entity.BlockEntityTicker<net.minecraft.world.level.block.entity.BlockEntity>)
+                    state.getTicker(to, (net.minecraft.world.level.block.entity.BlockEntityType<net.minecraft.world.level.block.entity.BlockEntity>) be.getType());
+                if (ticker == null) continue;
+                try {
+                    ticker.tick(to, be.getBlockPos(), state, be);
+                } catch (RuntimeException e) {
+                    LOG.warn("[IPL-MOVE] catch-up block-entity tick failed at {}", be.getBlockPos(), e);
+                }
+            }
+        }
+    }
+
+    @Nullable
+    private static Entity moveRoot(Entity root, int dx, int dz, ServerSubLevel source, ServerSubLevel target,
+                                   ServerLevel to, List<KinematicContraption> pipelineQueue, List<Entity> fallbackQueue) {
         EntityTree tree;
         try {
             tree = captureTree(root, dx, dz);
         } catch (RuntimeException e) {
             LOG.warn("[IPL-MOVE] failed to snapshot plot entity {} of {}", root, source.getUniqueId(), e);
-            return;
+            return null;
         }
         removeTreeBottomUp(tree);
-        spawnTreeTopDown(tree, dx, dz, source, target, to, pipelineQueue, fallbackQueue);
+        return spawnTreeTopDown(tree, dx, dz, source, target, to, pipelineQueue, fallbackQueue);
     }
 
     private static EntityTree captureTree(Entity entity, int dx, int dz) {

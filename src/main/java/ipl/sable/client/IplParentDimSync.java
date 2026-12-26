@@ -146,6 +146,88 @@ public final class IplParentDimSync {
 
     private IplParentDimSync() {}
 
+    // TEMPORARY motion trace (remove with IplMotionTrace).
+    private static final Map<UUID, Long> TRACE_UNTIL = new HashMap<>();
+    private static final Map<UUID, Vector3d> TRACE_LAST = new HashMap<>();
+    private static long traceLastNanos;
+
+    /** TEMPORARY: what the player sees of every recently moved body, per frame or per tick. */
+    public static void traceFrame(String phase) {
+        if (TRACE_UNTIL.isEmpty()) return;
+        try {
+            traceFrameUnsafe(phase);
+        } catch (RuntimeException e) {
+            LOG.warn("[IPL-TRACE] trace failed", e);
+            TRACE_UNTIL.clear();
+        }
+    }
+
+    private static void traceFrameUnsafe(String phase) {
+        long now = System.currentTimeMillis();
+        long nanos = System.nanoTime();
+        boolean frame = phase.equals("frame");
+        double dt = frame && traceLastNanos != 0L ? (nanos - traceLastNanos) / 1.0e9 : 0.0;
+        if (frame) traceLastNanos = nanos;
+        ClientSableInterpolationState clock = IplSharedClock.get();
+        for (Iterator<Map.Entry<UUID, Long>> it = TRACE_UNTIL.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<UUID, Long> entry = it.next();
+            UUID id = entry.getKey();
+            if (now > entry.getValue()) {
+                it.remove();
+                TRACE_LAST.remove(id);
+                continue;
+            }
+            Ghost ghost = GHOSTS.get(id);
+            ClientSubLevel successor = ghost != null
+                ? IplClientProjections.findClientSub(id, ghost.toDim) : IplClientProjections.findClientSub(id);
+            if (successor != null && ghost != null && successor == ghost.sub) successor = null;
+            Pose3d shown;
+            String state;
+            if (ghost != null) {
+                Pose3dc follow = ghostRenderPose(ghost.sub);
+                shown = ghost.mapping.mapPose(new Pose3d(follow != null ? follow : ghost.sub.renderPose()));
+                state = String.format(java.util.Locale.ROOT,
+                    "GHOST follow=%s ready=%d geo=%s contr=%s draw=%s succFrame=%s kept=%d ghostBuf=%s",
+                    follow != null, ghost.readyTicks, successor != null && hasGeometry(successor),
+                    successor != null && contraptionsArrived(ghost, successor), copiesDrawable(ghost),
+                    ghost.showsSuccessorFrame(), ghost.kept.size(), bufferSpan(ghost.sub));
+            } else if (successor != null) {
+                shown = new Pose3d(successor.renderPose());
+                state = "SUCC";
+            } else {
+                continue;
+            }
+            if (successor != null) state += " succBuf=" + bufferSpan(successor);
+            Vector3d position = new Vector3d(shown.position());
+            String speed = "";
+            if (frame) {
+                Vector3d last = TRACE_LAST.put(id, position);
+                if (last != null && dt > 0.0) {
+                    speed = String.format(java.util.Locale.ROOT, " v=%.2f", position.distance(last) / dt);
+                }
+            }
+            ipl.sable.IplMotionTrace.write(String.format(java.util.Locale.ROOT,
+                "%s C-%s %s pos=(%.2f %.2f %.2f)%s dt=%.1fms ptr=%.2f lastTick=%s %s", java.time.LocalTime.now(),
+                phase, id.toString().substring(0, 8), position.x, position.y, position.z, speed, dt * 1000.0,
+                clock.getTickPointer(), clock.lastInterpolationTick, state));
+        }
+    }
+
+    private static String bufferSpan(ClientSubLevel sub) {
+        SubLevelSnapshotInterpolator interpolator = sub.getInterpolator();
+        synchronized (interpolator.buffer) {
+            if (interpolator.buffer.isEmpty()) return "[]";
+            return "[" + interpolator.buffer.getFirst().gameTick() + ".." + interpolator.buffer.getLast().gameTick()
+                + " n" + interpolator.buffer.size() + "]";
+        }
+    }
+
+    private static void traceEvent(UUID id, String event) {
+        if (TRACE_UNTIL.containsKey(id)) {
+            ipl.sable.IplMotionTrace.write(java.time.LocalTime.now() + " C-EVENT " + id.toString().substring(0, 8) + " " + event);
+        }
+    }
+
     public static long frame(UUID id) { return FRAMES.getOrDefault(id, 0L); }
 
     /**
@@ -403,6 +485,7 @@ public final class IplParentDimSync {
         SubLevelContainer destination = SubLevelContainer.getContainer(level);
         if (destination == null || !(destination.getSubLevel(id) instanceof ClientSubLevel successor)) return;
         Vector3d shift = plotShift(ghost.sub, successor);
+        traceEvent(id, "successor created, continues ghost");
         // The local staff drag continues on the successor before the ghost can be removed.
         IplGrabChainClient.rebindDragToSuccessor(ghost.sub, successor, shift);
         continueHistory(ghost, successor, shift);
@@ -414,6 +497,7 @@ public final class IplParentDimSync {
         ((SubLevelAccessor) successor).ipl$getPreviousPose().set(last);
         successor.forceUpdateBounds();
         ((ClientSubLevelAccessor) successor).ipl$setLastRenderPosePartialTick(-1.0f);
+        syncContraptionsFromGhost(ghost, successor);
         IplContraptionRender.onSubLevelRebased(successor);
     }
 
@@ -511,10 +595,17 @@ public final class IplParentDimSync {
      */
     private static boolean contraptionsArrived(Ghost ghost, ClientSubLevel successor) {
         if (ghost.kept.isEmpty()) return true;
-        Set<UUID> missing = new HashSet<>();
-        for (Entity entity : ghost.kept) missing.add(entity.getUUID());
+        Map<UUID, Entity> keptById = new HashMap<>(ghost.kept.size());
+        for (Entity entity : ghost.kept) {
+            if (!entity.isRemoved()) keptById.put(entity.getUUID(), entity);
+        }
+        if (keptById.isEmpty()) return true;
+        Vector3d shift = plotShift(ghost.sub, successor);
+        Set<UUID> missing = new HashSet<>(keptById.keySet());
         for (Entity copy : successor.getLevel().entitiesForRendering()) {
-            if (missing.contains(copy.getUUID()) && !copy.isRemoved() && IplContraptions.isRenderReady(copy)) {
+            Entity kept = keptById.get(copy.getUUID());
+            if (kept != null && !copy.isRemoved() && IplContraptions.isRenderReady(copy)) {
+                IplContraptions.syncClientSuccessor(kept, copy, shift.x, shift.z);
                 IplContraptionRender.warmRenderData(copy);
                 missing.remove(copy.getUUID());
             }
@@ -522,11 +613,29 @@ public final class IplParentDimSync {
         return missing.isEmpty();
     }
 
+    private static void syncContraptionsFromGhost(Ghost ghost, ClientSubLevel successor) {
+        if (ghost.kept.isEmpty()) return;
+        Map<UUID, Entity> keptById = new HashMap<>(ghost.kept.size());
+        for (Entity entity : ghost.kept) {
+            if (!entity.isRemoved()) keptById.put(entity.getUUID(), entity);
+        }
+        if (keptById.isEmpty()) return;
+        Vector3d shift = plotShift(ghost.sub, successor);
+        for (Entity copy : successor.getLevel().entitiesForRendering()) {
+            Entity kept = keptById.get(copy.getUUID());
+            if (kept != null && !copy.isRemoved()) {
+                IplContraptions.syncClientSuccessor(kept, copy, shift.x, shift.z);
+            }
+        }
+    }
+
     private static void finalizeGhost(UUID id, Ghost ghost) {
+        traceEvent(id, "ghost hands over after " + (System.currentTimeMillis() - ghost.startMs) + "ms");
         // A successor tracked before the move never ran continueFromGhost: re-bind here, or the
         // ghost's removal would read as "grabbed body removed" and end the drag.
         ClientSubLevel successor = IplClientProjections.findClientSub(id, ghost.toDim);
         if (successor != null && successor != ghost.sub) {
+            syncContraptionsFromGhost(ghost, successor);
             IplGrabChainClient.rebindDragToSuccessor(ghost.sub, successor, plotShift(ghost.sub, successor));
         }
         SubLevelContainer container = ghost.sub.isRemoved() ? null : SubLevelContainer.getContainer(ghost.sub.getLevel());
@@ -685,6 +794,8 @@ public final class IplParentDimSync {
             UUID id = UUID.fromString(subLevelUuid);
             long destinationFrame = Long.parseLong(coordinateFrame);
             if (destinationFrame <= frame(id)) return;
+            TRACE_UNTIL.put(id, System.currentTimeMillis() + 1500L);
+            traceEvent(id, "move RPC " + fromDimensionId + " -> " + toDimensionId + " firstDestinationTick=" + firstDestinationTick);
             drainHandoffsNow(id);
             Ghost previous = GHOSTS.get(id);
             if (previous != null) finalizeGhost(id, previous);
@@ -798,14 +909,14 @@ public final class IplParentDimSync {
             ((SubLevelAccessor) clientSubLevel).ipl$getPreviousPose().set(mappedLastPose);
             clientSubLevel.logicalPose().set(mappedLogicalPose);
             clientSubLevel.forceUpdateBounds();
-            var bounds = clientSubLevel.getPlot().getBoundingBox();
-            if (bounds != null) {
+            double[] plotBounds = combinedPlotBounds(clientSubLevel);
+            if (plotBounds != null) {
                 var swept = (BoundingBox3d) clientSubLevel.boundingBox();
                 for (int i = 0; i < 8; i++) {
                     Vec3 corner = mappedLastPose.transformPosition(new Vec3(
-                        (i & 1) == 0 ? bounds.minX() : bounds.maxX() + 1.0,
-                        (i & 2) == 0 ? bounds.minY() : bounds.maxY() + 1.0,
-                        (i & 4) == 0 ? bounds.minZ() : bounds.maxZ() + 1.0));
+                        (i & 1) == 0 ? plotBounds[0] : plotBounds[3],
+                        (i & 2) == 0 ? plotBounds[1] : plotBounds[4],
+                        (i & 4) == 0 ? plotBounds[2] : plotBounds[5]));
                     swept.minX = Math.min(swept.minX, corner.x);
                     swept.minY = Math.min(swept.minY, corner.y);
                     swept.minZ = Math.min(swept.minZ, corner.z);
@@ -887,15 +998,15 @@ public final class IplParentDimSync {
             }
 
             private double minimumSourceDepth(ClientSubLevel sub, Pose3dc pose) {
-                var bounds = sub.getPlot().getBoundingBox();
+                double[] bounds = combinedPlotBounds(sub);
                 if (bounds == null) return Double.NEGATIVE_INFINITY;
                 Vec3 direction = sourceNormal.scale(-1.0);
                 double min = Double.POSITIVE_INFINITY;
                 for (int i = 0; i < 8; i++) {
                     Vec3 point = pose.transformPosition(new Vec3(
-                        (i & 1) == 0 ? bounds.minX() : bounds.maxX() + 1.0,
-                        (i & 2) == 0 ? bounds.minY() : bounds.maxY() + 1.0,
-                        (i & 4) == 0 ? bounds.minZ() : bounds.maxZ() + 1.0));
+                        (i & 1) == 0 ? bounds[0] : bounds[3],
+                        (i & 2) == 0 ? bounds[1] : bounds[4],
+                        (i & 4) == 0 ? bounds[2] : bounds[5]));
                     min = Math.min(min, point.subtract(origin).dot(direction));
                 }
                 return min;
@@ -910,5 +1021,36 @@ public final class IplParentDimSync {
         static ResourceKey<Level> dimensionKey(String dimensionId) {
             return ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(dimensionId));
         }
+    }
+
+    private static double @Nullable [] combinedPlotBounds(ClientSubLevel sub) {
+        var hull = sub.getPlot().getBoundingBox();
+        double minX = Double.POSITIVE_INFINITY, minY = Double.POSITIVE_INFINITY, minZ = Double.POSITIVE_INFINITY;
+        double maxX = Double.NEGATIVE_INFINITY, maxY = Double.NEGATIVE_INFINITY, maxZ = Double.NEGATIVE_INFINITY;
+        if (hull != null) {
+            minX = hull.minX();
+            minY = hull.minY();
+            minZ = hull.minZ();
+            maxX = hull.maxX() + 1.0;
+            maxY = hull.maxY() + 1.0;
+            maxZ = hull.maxZ() + 1.0;
+        }
+        if (IplContraptions.any() && sub.getLevel() instanceof ClientLevel level) {
+            for (Entity entity : level.entitiesForRendering()) {
+                if (entity.isRemoved() || !IplContraptions.isContraption(entity)
+                    || Sable.HELPER.getContaining(entity) != sub) {
+                    continue;
+                }
+                double[] reach = IplContraptions.reach(entity);
+                if (reach == null) continue;
+                minX = Math.min(minX, reach[0]);
+                minY = Math.min(minY, reach[1]);
+                minZ = Math.min(minZ, reach[2]);
+                maxX = Math.max(maxX, reach[3]);
+                maxY = Math.max(maxY, reach[4]);
+                maxZ = Math.max(maxZ, reach[5]);
+            }
+        }
+        return minX > maxX ? null : new double[]{minX, minY, minZ, maxX, maxY, maxZ};
     }
 }

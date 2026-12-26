@@ -45,4 +45,6 @@ public interface IplContraptionKind {
     default boolean attachController(Entity entity) {
         return false;
     }
+
+    default void syncClientSuccessor(Entity ghostEntity, Entity successorEntity, double shiftX, double shiftZ) {}
 }

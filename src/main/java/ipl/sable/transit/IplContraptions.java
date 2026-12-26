@@ -99,4 +99,11 @@ public final class IplContraptions {
         IplContraptionKind kind = kindOf(entity);
         return kind != null && kind.attachController(entity);
     }
+
+    public static void syncClientSuccessor(Entity ghostEntity, Entity successorEntity, double shiftX, double shiftZ) {
+        IplContraptionKind kind = kindOf(successorEntity);
+        if (kind != null && kind.owns(ghostEntity)) {
+            kind.syncClientSuccessor(ghostEntity, successorEntity, shiftX, shiftZ);
+        }
+    }
 }

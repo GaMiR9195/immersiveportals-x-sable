@@ -55,9 +55,17 @@
     "SubLevelPoseMixin",
     "AbstractContraptionEntityAccessor",
     "ControlledContraptionEntityAccessor",
+    "MechanicalBearingBlockEntityAccessor",
+    "ClockworkBearingBlockEntityAccessor",
+    "LinearActuatorBlockEntityAccessor",
+    "GantryContraptionEntityAccessor",
+    "GyroscopicPropellerBearingAccessor",
     "ContraptionColliderPiecesMixin",
     "ContraptionColliderInvoker",
-    "ControlledContraptionLoadMixin"
+    "ControlledContraptionLoadMixin",
+    "OrientedContraptionLoadMixin",
+    "DimensionPhysicsDataMixin",
+    "ServerSubLevelAtmosphereMixin"
   ],
   "client": [
     "client.VeilPacketContextMixin",
